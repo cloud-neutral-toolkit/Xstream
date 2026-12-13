@@ -84,3 +84,17 @@
 ---
 
 如需使用这些密钥进行发布，请参考 `publish.yml` 工作流和文档中对应的 CI 配置。
+
+### XConnect 三端审核说明（候选稿）
+
+运营方确认的用途边界如下。送审前核对实际制品、服务接收方和隐私政策。订阅数据的承诺不能覆盖扫码 SDK、网络探测或自选工作区的独立行为。
+
+**中文**　可免登录手动导入配置。订阅仅用于提供网络加速服务。我们使用账号和授权信息验证访问权限、同步可用节点，并按汇总用量核对配额，不向第三方提供订阅数据。加密隧道仅转发由其接管的流量，不分析通信正文。路由可能识别目标主机。自营代理的运行日志用于服务监控和维护。
+
+**English**　Users can import a profile without signing in. The subscription provides network acceleration only. We use account and authorization information to verify access, sync authorized nodes and check quotas against aggregate usage. We do not share subscription data with third parties. The encrypted tunnel forwards traffic routed through it without analyzing message content. Routing may identify destination hosts. We use operational logs on our proxy servers for monitoring and maintenance.
+
+- **Google Play**　使用[分项清单](play-data-safety.md)及 Android 专属段落。按 [VpnService 规则](https://support.google.com/googleplay/android-developer/answer/12564964) 核实设备至节点加密、连接前独立告知与同意、拒绝不启动，准备不超过 90 秒的实际使用视频。核对扫码在连接前单独触发时的告知。
+- **Microsoft Store**　按 [10.5](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies#105-personal-information) 在 Partner Center 填写隐私链接，核实 Windows 包的接收方、存储、安全措施、访问与删除方式。实测拒绝、重试、断开及系统代理还原，不沿用 Android SDK 结论。
+- **Apple**　按 [5.4](https://developer.apple.com/app-store/review/guidelines/#vpn-apps) 核实组织、NEVPNManager、适用地区许可及购买或使用前的屏内披露。核查所有 SDK、探测与外部服务，确认符合对所有数据的第三方使用、出售和披露限制，并在政策中明确承诺。仅有订阅数据承诺不足以通过该项。按 [App Privacy](https://developer.apple.com/app-store/app-privacy-details/) 单独核实实时处理、留存、关联和追踪。审核备注说明免登录入口和专用测试账号路径，不在仓库写凭据。
+
+三端均须验证隐私政策 §5a 与 §6 的适用范围。区分平台支付与加速订阅数据，核对有无向支付方、托管商或独立工作区传递订阅明细。存在冲突时先处理实际数据流及政策，再使用上述审核稿。

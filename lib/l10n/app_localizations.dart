@@ -8,7 +8,7 @@ class AppLocalizations {
     'en': {
       'vpnPrivacyDisclosureTitle': 'Before you connect',
       'vpnPrivacyDisclosureBody':
-          'XConnect forwards your traffic through the server you select to provide connectivity and acceleration. XConnect-operated servers use AWS Lightsail and UCloud VPS. Server logs are kept for three days for maintenance and troubleshooting. XConnect does not grant third parties access to user data. If you use another server or DNS resolver, its operator handles the traffic or queries it receives. Privacy policy: https://xworktech.com/privacy/',
+          'You can import a profile locally without signing in. The encrypted tunnel forwards traffic to your selected server without analyzing message content. Routing may use destination names. Your DNS resolver receives queries, and connectivity checks contact external sites. We use connection logs for monitoring and maintenance. Optional sign-in sends your email or username and credentials to the account service to authorize access, sync nodes and check account usage and quota. On Android, Google ML Kit may collect an installation ID and diagnostics for QR scanning. https://xworktech.com/privacy/',
       'vpnPrivacyDisclosureContinue': 'Continue to connect',
       'usageMonthly': 'Month to date / allowance',
       'usageLoading': 'Loading…',
@@ -48,7 +48,7 @@ class AppLocalizations {
       'connectorSyncTemporarilyUnavailable':
           'Workspace sync is currently unavailable.',
       'connectorIntro':
-          'Workspace sync is optional. XConnect is a client tool that helps you manage and establish secure connections to your own or authorized services.',
+          'Workspace sync is optional. Signing in sends your email or username and credentials to the workspace you select for authentication, node sync and quota checks. We use subscription data only to provide network acceleration and do not share it with third parties.',
       'selfHostedConnector': 'Self-Hosted Connector',
       'connectorSelfHostAction': 'View self-hosting guide',
       'connectorSelfHostHelp':
@@ -679,7 +679,7 @@ curl -I --proxy socks5h://127.0.0.1:1080 --max-time 15 https://grok.com''',
     'zh': {
       'vpnPrivacyDisclosureTitle': '连接前的隐私说明',
       'vpnPrivacyDisclosureBody':
-          'XConnect 通过你选择的服务端转发流量，提供网络连接和加速。XConnect 运营的节点托管在 AWS Lightsail 和 UCloud VPS。服务端日志保留三天，用于维护和故障排查。XConnect 不向第三方授予用户数据访问权限。如果使用其他节点或 DNS 解析器，由其运营方处理收到的流量或查询。隐私政策：https://xworktech.com/privacy/',
+          '无需登录即可在本机导入配置。加密隧道将流量转发到所选节点，不分析通信正文。路由可能使用目标域名。DNS 解析器会收到查询，连通性检测会访问外部网站。自营节点使用连接日志监控和维护服务。选择登录时，账号服务会接收邮箱或用户名及登录凭据，用于验证访问权限、同步节点和查询账号用量与配额。Android 扫码使用 Google ML Kit，可能收集安装标识和诊断信息。https://xworktech.com/privacy/',
       'vpnPrivacyDisclosureContinue': '继续连接',
       'usageMonthly': '本月用量 / 额度',
       'usageLoading': '正在加载…',
@@ -708,7 +708,7 @@ curl -I --proxy socks5h://127.0.0.1:1080 --max-time 15 https://grok.com''',
       'connectorSessionExpired': '账号会话已失效。已保存的连接配置会保留，请重新登录以恢复同步。',
       'connectorSignInAgain': '重新登录',
       'connectorSyncTemporarilyUnavailable': '工作区同步暂不可用。',
-      'connectorIntro': '工作区同步为可选功能。本应用为客户端工具，帮助用户管理并建立与自有或授权服务之间的安全连接。',
+      'connectorIntro': '工作区同步为可选功能。登录时，所选工作区会接收邮箱或用户名及登录凭据，用于身份验证、同步节点和查询配额。我们仅使用订阅数据提供网络加速服务，不向第三方提供订阅数据。',
       'selfHostedConnector': '自托管连接器',
       'connectorSelfHostAction': '查看自建部署指南',
       'connectorSelfHostHelp': '自建服务端后，点右上角「+」导入 VLESS 链接，无需账号。',

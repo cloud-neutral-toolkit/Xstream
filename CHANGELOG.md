@@ -1,5 +1,7 @@
 # Unreleased
 
+- Refresh the pre-connection notice for optional account sync, maintenance logs and Android QR diagnostics. Ask once again before connecting.
+
 - Keep Vision on macOS REALITY and encrypted XHTTP tunnel startup. Local SOCKS and HTTP listeners use sniffed names only for routing to preserve explicit destinations.
 
 - Preserve REALITY credentials and VLESS Encryption when importing VLESS links, including Vision on supported RAW and encrypted XHTTP connections.
