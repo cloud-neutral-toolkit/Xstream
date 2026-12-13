@@ -1315,7 +1315,13 @@ class NativeBridge {
       started = true;
       final result = await _waitForDarwinPacketTunnelConnected(
         successMessage: 'TUN 模式启动成功 (${node.name})',
-        allowIosProfileRepair: false,
+        allowProfileRepair: true,
+        onProfileRepairAndRestart: () async {
+          addAppLog(
+            'Darwin System VPN candidate profile repair: retrying candidate start',
+          );
+          await _darwinHostApi.startPacketTunnelCandidate(profile);
+        },
       );
       if (!isTunnelStartAcceptedMessage(result)) return result;
       final current = VpnConfig.getNodeByName(node.name);
@@ -2160,7 +2166,8 @@ class NativeBridge {
   static Future<String> _waitForDarwinPacketTunnelConnected({
     required String successMessage,
     Duration timeout = const Duration(seconds: 12),
-    bool allowIosProfileRepair = true,
+    bool allowProfileRepair = true,
+    Future<void> Function()? onProfileRepairAndRestart,
   }) async {
     final deadline = DateTime.now().add(timeout);
     var lastStatus = _tunStatusFallback;
@@ -2176,13 +2183,18 @@ class NativeBridge {
       if ((state == 'disconnected' || state == 'invalid') &&
           error != null &&
           error.isNotEmpty) {
-        if (Platform.isIOS &&
-            allowIosProfileRepair &&
-            _looksLikeIosPluginRegistrationError(error)) {
-          final repairResult = await ensureIosSystemVpnProfileRegistered();
-          addAppLog('iOS System VPN profile repair: $repairResult');
+        if (_isDarwin &&
+            allowProfileRepair &&
+            looksLikeDarwinPluginRegistrationError(error)) {
           try {
-            await _darwinHostApi.startPacketTunnel();
+            if (onProfileRepairAndRestart != null) {
+              await onProfileRepairAndRestart();
+            } else {
+              final repairResult =
+                  await ensureDarwinSystemVpnProfileRegistered();
+              addAppLog('Darwin System VPN profile repair: $repairResult');
+              await _darwinHostApi.startPacketTunnel();
+            }
           } on PlatformException catch (e) {
             return '启动失败: ${_platformErrorSummary(e)}';
           } catch (e) {
@@ -2191,7 +2203,7 @@ class NativeBridge {
           return await _waitForDarwinPacketTunnelConnected(
             successMessage: successMessage,
             timeout: timeout,
-            allowIosProfileRepair: false,
+            allowProfileRepair: false,
           );
         }
         return '启动失败: $error';
@@ -2236,11 +2248,34 @@ class NativeBridge {
         : '启动失败: $detail';
   }
 
-  static bool _looksLikeIosPluginRegistrationError(String error) {
+  static bool _hasDarwinErrorCode(
+    String normalized,
+    String domain,
+    Set<int> codes,
+  ) {
+    if (!normalized.contains('domain=$domain')) return false;
+    final pattern = RegExp(
+      '(?:^|[^0-9])code=(?:${codes.join('|')})(?:\$|[^0-9])',
+    );
+    return pattern.hasMatch(normalized);
+  }
+
+  @visibleForTesting
+  static bool looksLikeDarwinPluginRegistrationError(String error) {
     final normalized = error.trim().toLowerCase();
     if (normalized.isEmpty) return false;
-    if (normalized.contains('domain=nevpnconnectionerrordomain') &&
-        normalized.contains('code=14')) {
+    if (_hasDarwinErrorCode(
+      normalized,
+      'nevpnconnectionerrordomain',
+      const {12, 13, 14, 16},
+    )) {
+      return true;
+    }
+    if (_hasDarwinErrorCode(
+      normalized,
+      'nevpnerrordomain',
+      const {1, 4, 6},
+    )) {
       return true;
     }
     if (normalized.contains(
@@ -2249,6 +2284,12 @@ class NativeBridge {
       return true;
     }
     if (normalized.contains('needed to be updated')) {
+      return true;
+    }
+    if (normalized.contains('signature check failed')) {
+      return true;
+    }
+    if (normalized.contains('validation of the extension failed')) {
       return true;
     }
     return false;
