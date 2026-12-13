@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
 
-const _acknowledgmentKey = 'vpnPrivacyDisclosure.v1';
+const _acknowledgmentKey = 'vpnPrivacyDisclosure.v2';
 
 Future<bool> confirmVpnPrivacyDisclosure(BuildContext context) async {
   final preferences = await SharedPreferences.getInstance();
@@ -14,6 +14,7 @@ Future<bool> confirmVpnPrivacyDisclosure(BuildContext context) async {
     context: context,
     builder: (context) => AlertDialog(
       title: Text(context.l10n.get('vpnPrivacyDisclosureTitle')),
+      scrollable: true,
       content: Text(context.l10n.get('vpnPrivacyDisclosureBody')),
       actions: [
         TextButton(

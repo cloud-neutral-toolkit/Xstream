@@ -72,6 +72,7 @@ promoting to closed or production testing.
 - Privacy policy: <https://xworktech.com/privacy/>.
 - Support/contact: <https://xworktech.com/support/> and
   <https://xworktech.com/contact/>.
+- Reconcile [bilingual listing copy and Data safety evidence](play-data-safety.md) with every active track.
 - Complete the Play Console Data safety, content rating, target audience, app
   access, screenshots, and support email declarations from the shipped build.
 - XConnect uses Android `VpnService` for a system-level encrypted tunnel.

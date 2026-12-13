@@ -5,9 +5,19 @@ import 'package:xconnect/l10n/app_localizations.dart';
 import 'package:xconnect/widgets/vpn_privacy_disclosure.dart';
 
 void main() {
+  test('both notices cover optional accounts and Android scanner data', () {
+    for (final entry in {'en': 'Optional sign-in', 'zh': '选择登录'}.entries) {
+      final body =
+          AppLocalizations(Locale(entry.key)).get('vpnPrivacyDisclosureBody');
+      expect(body, contains(entry.value));
+      expect(body, contains('ML Kit'));
+      expect(body, isNot(matches(RegExp('three days|三天|zero-logging|零日志'))));
+    }
+  });
+
   testWidgets('declining prevents start and accepting remembers the notice',
       (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'vpnPrivacyDisclosure.v1': true});
     var starts = 0;
     await tester.pumpWidget(
       MaterialApp(
