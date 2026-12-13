@@ -16,7 +16,6 @@ let tunnelLog = OSLog(subsystem: "plus.svc.xconnect", category: "PacketTunnel")
 #endif
 
 public final class PacketTunnelProvider: NEPacketTunnelProvider {
-  private var activeSettings: NEPacketTunnelNetworkSettings?
   private lazy var statusStore = PacketTunnelStatusStore()
   private lazy var metricsSampler = PacketTunnelMetricsSampler()
   private var monitor: NWPathMonitor?
@@ -49,8 +48,6 @@ public final class PacketTunnelProvider: NEPacketTunnelProvider {
           return
         }
 
-        self.activeSettings = settings
-        self.ensurePathMonitor()
         self.startPathMonitor()
 
         let resolvedFd = self.resolvePacketFlowFileDescriptor()
@@ -379,16 +376,11 @@ public final class PacketTunnelProvider: NEPacketTunnelProvider {
   }
 
   private func startPathMonitor() {
-    guard let monitor else {
-      return
-    }
-    monitor.pathUpdateHandler = { path in
-      guard path.status == .satisfied else {
-        return
-      }
-      _ = path.availableInterfaces.first(where: { !$0.name.contains("utun") })
-    }
-    monitor.start(queue: DispatchQueue.global())
+    monitor?.cancel()
+    let next = NWPathMonitor(prohibitedInterfaceTypes: [NWInterface.InterfaceType.other])
+    next.pathUpdateHandler = { _ in }
+    next.start(queue: DispatchQueue.global())
+    monitor = next
   }
 
   private func resolveDarwinTunnelHandle(
@@ -613,9 +605,14 @@ public final class PacketTunnelProvider: NEPacketTunnelProvider {
     engine.stop()
     monitor?.cancel()
     monitor = nil
-    activeSettings = nil
     statusStore.markFailed(error.localizedDescription)
-    completionHandler(error)
+    setTunnelNetworkSettings(nil) { cleanupError in
+      if let cleanupError {
+        os_log("PacketTunnelProvider: clearing settings failed: %{public}@", log: tunnelLog,
+               type: .error, cleanupError.localizedDescription)
+      }
+      completionHandler(error)
+    }
   }
 
   /// Counts the IPv4 and IPv6 addresses bound to an interface.
@@ -652,12 +649,6 @@ public final class PacketTunnelProvider: NEPacketTunnelProvider {
     return "\(interfaceName): v4=\(v4) v6=\(v6)"
   }
 
-  private func ensurePathMonitor() {
-    if monitor != nil {
-      return
-    }
-    monitor = NWPathMonitor(prohibitedInterfaceTypes: [NWInterface.InterfaceType.other])
-  }
 }
 
 /// Go runtime tuning from the persisted profile. -1 selects the default.

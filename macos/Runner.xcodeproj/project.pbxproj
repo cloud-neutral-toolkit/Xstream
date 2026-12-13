@@ -516,7 +516,9 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../go_core/bridge.go",
-				"$(SRCROOT)/../go_core/bridge_ios.go",
+				"$(SRCROOT)/../go_core/bridge_apple.go",
+				"$(SRCROOT)/../go_core/internal/embedded/runtime.go",
+				"$(SRCROOT)/../go_core/tunnel_governor.go",
 				"$(SRCROOT)/../go_core/go.mod",
 				"$(SRCROOT)/../go_core/go.sum",
 				"$(SRCROOT)/../build_scripts/build_packet_tunnel_bridge_macos.sh",

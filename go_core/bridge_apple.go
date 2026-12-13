@@ -17,7 +17,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/xtls/libxray/xray"
+	xray "go_core/internal/embedded"
 )
 
 var procMap sync.Map
@@ -100,13 +100,6 @@ func injectSockoptInterface(cfgData []byte, iface string) []byte {
 	return cfgData
 }
 
-func startXrayInternal(cfgData []byte) error {
-	if xray.GetXrayState() {
-		return errors.New("already running")
-	}
-	return xray.RunXrayFromJSON(string(cfgData))
-}
-
 func stopXrayInternal() error {
 	if !xray.GetXrayState() {
 		return errors.New("not running")
@@ -162,7 +155,7 @@ func StartNodeService(name *C.char) *C.char {
 	if err != nil {
 		return C.CString("error:" + err.Error())
 	}
-	if err := startXrayInternal(data); err != nil {
+	if err := xray.RunXrayFromJSON(data); err != nil {
 		return C.CString("error:" + err.Error())
 	}
 	procMap.Store(node, true)
@@ -206,7 +199,7 @@ func StartXray(configC *C.char) *C.char {
 		clearNodeRegistry()
 	}
 	cfgData := []byte(C.GoString(configC))
-	if err := startXrayInternal(cfgData); err != nil {
+	if err := xray.RunXrayFromJSON(cfgData); err != nil {
 		return C.CString("error:" + err.Error())
 	}
 	return C.CString("success")
@@ -265,9 +258,6 @@ func startXrayTunnelWithFd(configC *C.char, fd C.int, interfaceC *C.char, settin
 		return C.longlong(-1)
 	}
 
-	// Set Xray TUN file descriptor environment variable natively supported by libxray's Darwin TUN implementation
-	os.Setenv("xray.tun.fd", strconv.Itoa(int(fd)))
-
 	cfgData := []byte(C.GoString(configC))
 	if interfaceC != nil {
 		ifaceStr := C.GoString(interfaceC)
@@ -281,7 +271,13 @@ func startXrayTunnelWithFd(configC *C.char, fd C.int, interfaceC *C.char, settin
 		return C.longlong(-1)
 	}
 
-	if err := startXrayInternal(cfgData); err != nil {
+	if err := os.Setenv("xray.tun.fd", strconv.Itoa(int(fd))); err != nil {
+		stopTunnelMemoryGovernor()
+		setTunnelLastError(err.Error())
+		return C.longlong(-1)
+	}
+	if err := xray.RunXrayFromJSON(cfgData); err != nil {
+		_ = os.Unsetenv("xray.tun.fd")
 		stopTunnelMemoryGovernor()
 		setTunnelLastError(err.Error())
 		return C.longlong(-1)
@@ -311,14 +307,15 @@ func StopXrayTunnel(handle C.longlong) *C.char {
 		return C.CString("error:session not found")
 	}
 	tunnelSession.Delete(id)
+	defer os.Unsetenv("xray.tun.fd")
+	defer stopTunnelMemoryGovernor()
+	defer clearNodeRegistry()
 
 	if xray.GetXrayState() {
 		if err := stopXrayInternal(); err != nil {
 			return C.CString("error:" + err.Error())
 		}
 	}
-	clearNodeRegistry()
-	stopTunnelMemoryGovernor()
 	// The session's buffers are unreachable now; hand them back before the
 	// extension idles, rather than waiting for the next scavenge tick.
 	debug.FreeOSMemory()
@@ -351,4 +348,3 @@ func PerformAction(action, password *C.char) *C.char {
 
 //export IsXrayDownloading
 func IsXrayDownloading() C.int { return 0 }
-

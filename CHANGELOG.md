@@ -1,5 +1,7 @@
 # Unreleased
 
+- Release partially started tunnel resources on Android, iOS, macOS, Linux and Windows so failed connections can be retried.
+
 - Fix macOS and iOS System VPN startup failures (`NEVPNConnectionErrorDomain` code 12/13/14/16 and `NEVPNErrorDomain` code 1/4/6) after reinstall or signing-channel upgrades by automatically recreating stale Packet Tunnel profiles across standard and Smart/Global routing paths (1.1.5+23).
 
 - Refresh the pre-connection notice for optional account sync, maintenance logs and Android QR diagnostics. Ask once again before connecting.
