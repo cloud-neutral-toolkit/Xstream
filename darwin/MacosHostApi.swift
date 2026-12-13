@@ -6,6 +6,7 @@ import NetworkExtension
 #if os(macOS)
   import FlutterMacOS
   import Cocoa
+  import Security
 #else
   import Flutter
 #endif
@@ -13,6 +14,7 @@ import NetworkExtension
 class DarwinHostApiImpl: DarwinHostApi {
   private let groupId = "group.plus.svc.xconnect"
   private let profileOptionsKey = "packet_tunnel_profile_options"
+  private let providerSignatureFingerprintKey = "providerSignatureFingerprint"
   private let statusErrorKey = "packet_tunnel_last_error"
   private let statusStartedAtKey = "packet_tunnel_started_at"
   private let metricsSnapshotKey = "packet_tunnel_metrics_snapshot"
@@ -307,7 +309,8 @@ class DarwinHostApiImpl: DarwinHostApi {
         self.startPreparedPacketTunnel(
           manager: prepared,
           options: options,
-          allowRepairOnIOS: true,
+          allowRepair: true,
+          commitOptionsOnRepair: true,
           completion: completion
         )
       }
@@ -326,8 +329,10 @@ class DarwinHostApiImpl: DarwinHostApi {
       return
     }
 
-    loadOrCreateTunnelManager { manager, error in
+    let staleManagerHint = readLastError()
+    loadOrCreateTunnelManager(staleManagerHint: staleManagerHint) { manager, error in
       if let error {
+        self.writeLastError(self.describeError(error))
         completion(.failure(error))
         return
       }
@@ -339,9 +344,31 @@ class DarwinHostApiImpl: DarwinHostApi {
           details: nil)))
         return
       }
-      self.clearLastError()
-      self.startPreparedPacketTunnel(
-        manager: manager, options: options, allowRepairOnIOS: false, completion: completion)
+      self.ensureManagerEnabled(manager) { enabledManager, enableError in
+        if let enableError {
+          self.writeLastError(self.describeError(enableError))
+          completion(.failure(enableError))
+          return
+        }
+        guard let enabledManager else {
+          let unavailable = PigeonError(
+            code: "manager-unavailable",
+            message: "No available Packet Tunnel manager",
+            details: nil
+          )
+          self.writeLastError(self.describeError(unavailable))
+          completion(.failure(unavailable))
+          return
+        }
+        self.clearLastError()
+        self.startPreparedPacketTunnel(
+          manager: enabledManager,
+          options: options,
+          allowRepair: true,
+          commitOptionsOnRepair: false,
+          completion: completion
+        )
+      }
     }
   }
 
@@ -788,6 +815,47 @@ class DarwinHostApiImpl: DarwinHostApi {
     }
   }
 
+  private func currentProviderSignatureFingerprint() -> String? {
+    #if os(macOS)
+      guard
+        let extensionURL = Bundle.main.builtInPlugInsURL?.appendingPathComponent(
+          "PacketTunnel.appex")
+      else {
+        return nil
+      }
+      var staticCode: SecStaticCode?
+      guard SecStaticCodeCreateWithPath(extensionURL as CFURL, SecCSFlags(), &staticCode) == errSecSuccess,
+        let staticCode
+      else {
+        return nil
+      }
+      var requirement: SecRequirement?
+      guard SecCodeCopyDesignatedRequirement(staticCode, SecCSFlags(), &requirement) == errSecSuccess,
+        let requirement
+      else {
+        return nil
+      }
+      var requirementString: CFString?
+      guard SecRequirementCopyString(requirement, SecCSFlags(), &requirementString) == errSecSuccess,
+        let requirementString
+      else {
+        return nil
+      }
+      let trimmed = (requirementString as String).trimmingCharacters(in: .whitespacesAndNewlines)
+      return trimmed.isEmpty ? nil : trimmed
+    #else
+      return nil
+    #endif
+  }
+
+  private func buildProviderConfiguration(options: [String: NSObject]) -> [String: Any] {
+    var configuration: [String: Any] = ["options": options]
+    if let fingerprint = currentProviderSignatureFingerprint() {
+      configuration[providerSignatureFingerprintKey] = fingerprint
+    }
+    return configuration
+  }
+
   private func shouldRecreateTunnelManager(
     _ manager: NETunnelProviderManager,
     providerId: String?
@@ -810,11 +878,18 @@ class DarwinHostApiImpl: DarwinHostApi {
     if manager.connection.status == .invalid {
       return true
     }
+    if let expectedFingerprint = currentProviderSignatureFingerprint(),
+      let storedFingerprint = proto.providerConfiguration?[providerSignatureFingerprintKey] as? String,
+      !storedFingerprint.isEmpty,
+      storedFingerprint != expectedFingerprint
+    {
+      return true
+    }
     return false
   }
 
   private func shouldForceManagerRecreation(staleManagerHint: String?) -> Bool {
-    #if os(iOS)
+    #if os(iOS) || os(macOS)
       return isPluginRegistrationError(staleManagerHint)
     #else
       _ = staleManagerHint
@@ -848,6 +923,14 @@ class DarwinHostApiImpl: DarwinHostApi {
     guard proto.serverAddress == packetTunnelDisplayName else {
       return false
     }
+    if let expectedFingerprint = currentProviderSignatureFingerprint() {
+      guard
+        (proto.providerConfiguration?[providerSignatureFingerprintKey] as? String)
+          == expectedFingerprint
+      else {
+        return false
+      }
+    }
     guard
       let currentOptions = packetTunnelOptions(
         from: proto.providerConfiguration?["options"] as? [String: Any])
@@ -871,9 +954,25 @@ class DarwinHostApiImpl: DarwinHostApi {
     return result.isEmpty ? nil : result
   }
 
-  // iOS can retain a stale System VPN profile after reinstall/update. When the
-  // system reports that the VPN app needs to be updated, force a full manager
-  // recreation so the profile binds to the current Packet Tunnel extension.
+  private func hasErrorCode(_ normalized: String, domain: String, codes: Set<Int>) -> Bool {
+    guard normalized.contains("domain=\(domain)") else {
+      return false
+    }
+    for code in codes {
+      let pattern = "(?:^|[^0-9])code=\(code)(?:$|[^0-9])"
+      if normalized.range(of: pattern, options: .regularExpression) != nil {
+        return true
+      }
+    }
+    return false
+  }
+
+  // Darwin (iOS / macOS) can retain a stale System VPN profile after
+  // reinstall/update or switching signing identities (e.g., TestFlight to
+  // local development). When the system reports plugin validation/registration
+  // errors (NEVPNConnectionError code 12/13/14/16 or NEVPNError code 1/4/6),
+  // force a full manager recreation so the profile binds to the current Packet
+  // Tunnel extension. Never include NEVPNError code=5 (permission denied).
   private func isPluginRegistrationError(_ message: String?) -> Bool {
     guard let message else {
       return false
@@ -885,15 +984,22 @@ class DarwinHostApiImpl: DarwinHostApi {
     guard !normalized.isEmpty else {
       return false
     }
-    if normalized.contains("domain=nevpnconnectionerrordomain")
-      && normalized.contains("code=14")
-    {
+    if hasErrorCode(normalized, domain: "nevpnconnectionerrordomain", codes: [12, 13, 14, 16]) {
+      return true
+    }
+    if hasErrorCode(normalized, domain: "nevpnerrordomain", codes: [1, 4, 6]) {
       return true
     }
     if normalized.contains("vpn app used by the vpn configuration is not installed") {
       return true
     }
     if normalized.contains("needed to be updated") {
+      return true
+    }
+    if normalized.contains("signature check failed") {
+      return true
+    }
+    if normalized.contains("validation of the extension failed") {
       return true
     }
     return false
@@ -919,12 +1025,22 @@ class DarwinHostApiImpl: DarwinHostApi {
             || mgr.localizedDescription == self.packetTunnelDisplayName
         } ?? []
 
+      let preservedOptions: [String: NSObject]? = staleManagers.lazy.compactMap { mgr in
+        let proto = mgr.protocolConfiguration as? NETunnelProviderProtocol
+        return self.packetTunnelOptions(
+          from: proto?.providerConfiguration?["options"] as? [String: Any])
+      }.first
+
       self.removeTunnelManagers(staleManagers) { removeError in
         if let removeError {
           completion(nil, removeError)
           return
         }
-        self.createTunnelManager(providerId: providerId, completion: completion)
+        self.createTunnelManager(
+          providerId: providerId,
+          initialOptions: preservedOptions,
+          completion: completion
+        )
       }
     }
   }
@@ -943,6 +1059,9 @@ class DarwinHostApiImpl: DarwinHostApi {
     var firstError: Error?
 
     for manager in managers {
+      if !self.isTunnelStopped(manager.connection.status) {
+        manager.connection.stopVPNTunnel()
+      }
       group.enter()
       manager.removeFromPreferences { error in
         if let error {
@@ -963,20 +1082,45 @@ class DarwinHostApiImpl: DarwinHostApi {
 
   private func createTunnelManager(
     providerId: String,
+    initialOptions: [String: NSObject]? = nil,
     completion: @escaping (NETunnelProviderManager?, Error?) -> Void
   ) {
     let manager = NETunnelProviderManager()
     let proto = NETunnelProviderProtocol()
     proto.providerBundleIdentifier = providerId
     proto.serverAddress = self.packetTunnelDisplayName
-    proto.providerConfiguration = [
-      "options": self.storedPacketTunnelOptions() ?? [:]
-    ]
+    proto.providerConfiguration = self.buildProviderConfiguration(
+      options: initialOptions ?? self.storedPacketTunnelOptions() ?? [:]
+    )
 
     manager.protocolConfiguration = proto
     manager.localizedDescription = self.packetTunnelDisplayName
     manager.isEnabled = true
 
+    manager.saveToPreferences { saveError in
+      if let saveError {
+        completion(nil, saveError)
+        return
+      }
+      manager.loadFromPreferences { loadError in
+        if let loadError {
+          completion(nil, loadError)
+          return
+        }
+        completion(manager, nil)
+      }
+    }
+  }
+
+  private func ensureManagerEnabled(
+    _ manager: NETunnelProviderManager,
+    completion: @escaping (NETunnelProviderManager?, Error?) -> Void
+  ) {
+    if manager.isEnabled {
+      completion(manager, nil)
+      return
+    }
+    manager.isEnabled = true
     manager.saveToPreferences { saveError in
       if let saveError {
         completion(nil, saveError)
@@ -1013,9 +1157,7 @@ class DarwinHostApiImpl: DarwinHostApi {
       (manager.protocolConfiguration as? NETunnelProviderProtocol) ?? NETunnelProviderProtocol()
     proto.providerBundleIdentifier = providerId
     proto.serverAddress = self.packetTunnelDisplayName
-    proto.providerConfiguration = [
-      "options": options
-    ]
+    proto.providerConfiguration = buildProviderConfiguration(options: options)
 
     manager.protocolConfiguration = proto
     manager.localizedDescription = self.packetTunnelDisplayName
@@ -1105,7 +1247,8 @@ class DarwinHostApiImpl: DarwinHostApi {
   private func startPreparedPacketTunnel(
     manager: NETunnelProviderManager,
     options: [String: NSObject],
-    allowRepairOnIOS: Bool,
+    allowRepair: Bool,
+    commitOptionsOnRepair: Bool,
     completion: @escaping (Result<Void, Error>) -> Void
   ) {
     do {
@@ -1114,11 +1257,12 @@ class DarwinHostApiImpl: DarwinHostApi {
       clearLastError()
       emitPacketTunnelStateChanged()
 
-      #if os(iOS)
-        verifyIOSPacketTunnelStartup(
+      #if os(iOS) || os(macOS)
+        verifyDarwinPacketTunnelStartup(
           manager: manager,
           options: options,
-          allowRepair: allowRepairOnIOS,
+          allowRepair: allowRepair,
+          commitOptionsOnRepair: commitOptionsOnRepair,
           completion: completion
         )
       #else
@@ -1126,9 +1270,13 @@ class DarwinHostApiImpl: DarwinHostApi {
       #endif
     } catch {
       let errorMessage = describeError(error)
-      #if os(iOS)
-        if allowRepairOnIOS && isPluginRegistrationError(errorMessage) {
-          repairAndRestartPacketTunnel(options: options, completion: completion)
+      #if os(iOS) || os(macOS)
+        if allowRepair && isPluginRegistrationError(errorMessage) {
+          repairAndRestartPacketTunnel(
+            options: options,
+            commitOptions: commitOptionsOnRepair,
+            completion: completion
+          )
           return
         }
       #endif
@@ -1138,19 +1286,44 @@ class DarwinHostApiImpl: DarwinHostApi {
     }
   }
 
-  #if os(iOS)
-    private func verifyIOSPacketTunnelStartup(
+  #if os(iOS) || os(macOS)
+    private func verifyDarwinPacketTunnelStartup(
       manager: NETunnelProviderManager,
       options: [String: NSObject],
       allowRepair: Bool,
+      commitOptionsOnRepair: Bool,
       completion: @escaping (Result<Void, Error>) -> Void
     ) {
-      DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-        let state = self.mapStatus(manager.connection.status)
-        if state == "disconnected" || state == "invalid" {
+      DispatchQueue.main.async {
+        let center = NotificationCenter.default
+        var observer: NSObjectProtocol?
+        var finished = false
+        var sawTransition =
+          manager.connection.status == .connecting
+          || manager.connection.status == .reasserting
+
+        func cleanupObserver() {
+          if let token = observer {
+            observer = nil
+            center.removeObserver(token)
+          }
+        }
+
+        func finishOnce(_ result: Result<Void, Error>) {
+          guard !finished else { return }
+          finished = true
+          cleanupObserver()
+          completion(result)
+        }
+
+        func handleDisconnectedOrInvalid(state: String) {
           self.resolveLastDisconnectError(manager: manager, state: state) { lastError in
             if allowRepair, self.isPluginRegistrationError(lastError) {
-              self.repairAndRestartPacketTunnel(options: options, completion: completion)
+              self.repairAndRestartPacketTunnel(
+                options: options,
+                commitOptions: commitOptionsOnRepair,
+                completion: completion
+              )
               return
             }
             if let lastError,
@@ -1169,15 +1342,57 @@ class DarwinHostApiImpl: DarwinHostApi {
             }
             completion(.success(()))
           }
-          return
         }
 
-        completion(.success(()))
+        func evaluateStatus() {
+          guard !finished else { return }
+          let status = manager.connection.status
+          switch status {
+          case .connected:
+            finishOnce(.success(()))
+          case .connecting, .reasserting:
+            sawTransition = true
+          case .disconnected, .invalid:
+            if sawTransition {
+              finished = true
+              cleanupObserver()
+              handleDisconnectedOrInvalid(state: self.mapStatus(status))
+            }
+          case .disconnecting:
+            break
+          @unknown default:
+            break
+          }
+        }
+
+        observer = center.addObserver(
+          forName: .NEVPNStatusDidChange,
+          object: manager.connection,
+          queue: .main
+        ) { _ in
+          evaluateStatus()
+        }
+
+        evaluateStatus()
+        guard !finished else { return }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+          guard !finished else { return }
+          finished = true
+          cleanupObserver()
+          let status = manager.connection.status
+          if status == .disconnected || status == .invalid {
+            handleDisconnectedOrInvalid(state: self.mapStatus(status))
+            return
+          }
+          completion(.success(()))
+        }
       }
     }
 
     private func repairAndRestartPacketTunnel(
       options: [String: NSObject],
+      commitOptions: Bool,
       completion: @escaping (Result<Void, Error>) -> Void
     ) {
       guard let providerId = packetTunnelProviderBundleId() else {
@@ -1215,7 +1430,7 @@ class DarwinHostApiImpl: DarwinHostApi {
           return
         }
 
-        self.prepareManagerWithLatestOptions(manager: manager, options: options) {
+        let afterPrepare: (NETunnelProviderManager?, Error?) -> Void = {
           repairedManager, prepareError in
           if let prepareError {
             let errorMessage = self.describeError(prepareError)
@@ -1241,9 +1456,20 @@ class DarwinHostApiImpl: DarwinHostApi {
           self.startPreparedPacketTunnel(
             manager: repairedManager,
             options: options,
-            allowRepairOnIOS: false,
+            allowRepair: false,
+            commitOptionsOnRepair: commitOptions,
             completion: completion
           )
+        }
+
+        if commitOptions {
+          self.prepareManagerWithLatestOptions(
+            manager: manager,
+            options: options,
+            completion: afterPrepare
+          )
+        } else {
+          self.ensureManagerEnabled(manager, completion: afterPrepare)
         }
       }
     }

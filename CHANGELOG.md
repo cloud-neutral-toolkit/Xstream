@@ -1,5 +1,7 @@
 # Unreleased
 
+- Fix macOS and iOS System VPN startup failures (`NEVPNConnectionErrorDomain` code 12/13/14/16 and `NEVPNErrorDomain` code 1/4/6) after reinstall or signing-channel upgrades by automatically recreating stale Packet Tunnel profiles across standard and Smart/Global routing paths (1.1.5+23).
+
 - Refresh the pre-connection notice for optional account sync, maintenance logs and Android QR diagnostics. Ask once again before connecting.
 
 - Keep Vision on macOS REALITY and encrypted XHTTP tunnel startup. Local SOCKS and HTTP listeners use sniffed names only for routing to preserve explicit destinations.

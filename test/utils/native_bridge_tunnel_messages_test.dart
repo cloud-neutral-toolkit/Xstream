@@ -97,4 +97,87 @@ void main() {
       }
     });
   });
+
+  group('NativeBridge.looksLikeDarwinPluginRegistrationError', () {
+    test('detects NEVPNConnectionErrorDomain registration and plugin codes',
+        () {
+      for (final code in [12, 13, 14, 16]) {
+        expect(
+          NativeBridge.looksLikeDarwinPluginRegistrationError(
+            'domain=NEVPNConnectionErrorDomain, code=$code, message=VPN会话失败',
+          ),
+          isTrue,
+          reason: 'NEVPNConnectionErrorDomain code=$code should trigger repair',
+        );
+      }
+    });
+
+    test('detects NEVPNErrorDomain configuration/plugin codes', () {
+      for (final code in [1, 4, 6]) {
+        expect(
+          NativeBridge.looksLikeDarwinPluginRegistrationError(
+            'domain=NEVPNErrorDomain, code=$code, message=configuration stale',
+          ),
+          isTrue,
+          reason: 'NEVPNErrorDomain code=$code should trigger repair',
+        );
+      }
+    });
+
+    test('detects signature and extension update messages', () {
+      expect(
+        NativeBridge.looksLikeDarwinPluginRegistrationError(
+          'Signature check failed: 代码未能满足指定的代码要求',
+        ),
+        isTrue,
+      );
+      expect(
+        NativeBridge.looksLikeDarwinPluginRegistrationError(
+          'Validation of the extension failed',
+        ),
+        isTrue,
+      );
+      expect(
+        NativeBridge.looksLikeDarwinPluginRegistrationError(
+          'The VPN app used by the VPN configuration needed to be updated',
+        ),
+        isTrue,
+      );
+      expect(
+        NativeBridge.looksLikeDarwinPluginRegistrationError(
+          'The VPN app used by the VPN configuration is not installed',
+        ),
+        isTrue,
+      );
+    });
+
+    test(
+        'ignores permission denied and non-registration codes with exact boundaries',
+        () {
+      expect(
+        NativeBridge.looksLikeDarwinPluginRegistrationError(
+          'domain=NEVPNErrorDomain, code=5, message=permission denied',
+        ),
+        isFalse,
+      );
+      expect(
+        NativeBridge.looksLikeDarwinPluginRegistrationError(
+          'domain=NEVPNErrorDomain, code=10, message=other error',
+        ),
+        isFalse,
+      );
+      expect(
+        NativeBridge.looksLikeDarwinPluginRegistrationError(
+          'domain=NEVPNConnectionErrorDomain, code=6, message=serverNotResponding',
+        ),
+        isFalse,
+      );
+      expect(
+        NativeBridge.looksLikeDarwinPluginRegistrationError(
+          'domain=NEVPNConnectionErrorDomain, code=11, message=clientCertificateExpired',
+        ),
+        isFalse,
+      );
+    });
+  });
 }
