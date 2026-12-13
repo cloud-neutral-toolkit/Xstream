@@ -9,6 +9,12 @@ void main() {
     for (final entry in {'en': 'Optional sign-in', 'zh': '选择登录'}.entries) {
       final body =
           AppLocalizations(Locale(entry.key)).get('vpnPrivacyDisclosureBody');
+      final intro = AppLocalizations(Locale(entry.key)).get('connectorIntro');
+      expect(
+          intro,
+          contains(entry.key == 'en'
+              ? 'do not share it with third parties'
+              : '不向第三方提供订阅数据'));
       expect(body, contains(entry.value));
       expect(body, contains('ML Kit'));
       expect(body, isNot(matches(RegExp('three days|三天|zero-logging|零日志'))));

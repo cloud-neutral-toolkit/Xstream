@@ -48,9 +48,9 @@
 
 ## 商店替换段落（中英文）
 
-无需登录即可在本机导入配置。XConnect 使用 Android VpnService，通过加密隧道将流量转发到所选节点，不分析通信正文。路由可能使用目标域名。自营节点使用连接日志监控和维护服务。选择登录后，账号服务使用邮箱或用户名和授权信息验证访问权限、同步节点，并按账号提供汇总用量和配额。DNS 查询由所选解析器处理，连通性检测会访问外部站点。Android 扫码使用 Google ML Kit，可能收集安装标识、使用事件和诊断信息。
+无需登录即可在本机导入配置。XConnect 使用 Android VpnService，通过加密隧道将流量转发到所选节点，不分析通信正文。路由可能使用目标域名。自营节点使用连接日志监控和维护服务。选择登录后，账号服务使用邮箱或用户名和授权信息验证访问权限、同步节点，并按账号提供汇总用量和配额。我们仅使用订阅数据提供网络加速服务，不向第三方提供订阅数据。DNS 查询由所选解析器处理，连通性检测会访问外部站点。Android 扫码使用 Google ML Kit，可能收集安装标识、使用事件和诊断信息。
 
-Import a profile locally without signing in. XConnect uses Android VpnService to forward traffic through an encrypted tunnel to your selected server without analyzing message content. Routing may use destination names. We use connection logs on our servers for monitoring and maintenance. If you sign in, the account service uses your email or username and authorization information to verify access, sync nodes and provide account usage totals and quotas. Your resolver handles DNS queries. Connectivity checks contact external sites. Google ML Kit for Android QR scanning may collect an installation ID, usage events and diagnostics.
+Import a profile locally without signing in. XConnect uses Android VpnService to forward traffic through an encrypted tunnel to your selected server without analyzing message content. Routing may use destination names. We use connection logs on our servers for monitoring and maintenance. If you sign in, the account service uses your email or username and authorization information to verify access, sync nodes and provide account usage totals and quotas. We use subscription data only to provide network acceleration and do not share it with third parties. Your resolver handles DNS queries. Connectivity checks contact external sites. Google ML Kit for Android QR scanning may collect an installation ID, usage events and diagnostics.
 
 ## 验收边界
 
