@@ -155,7 +155,7 @@ import (
 	"unsafe"
 
 	"github.com/getlantern/systray"
-	"github.com/xtls/libxray/xray"
+	xray "go_core/internal/embedded"
 )
 
 var procMap sync.Map
@@ -210,13 +210,6 @@ type desktopIntegrationResponse struct {
 	AutostartEnabled   bool   `json:"autostartEnabled,omitempty"`
 	PrivilegeReady     bool   `json:"privilegeReady,omitempty"`
 	HelperPath         string `json:"helperPath,omitempty"`
-}
-
-func startXrayInternal(cfgData []byte) error {
-	if xray.GetXrayState() {
-		return errors.New("already running")
-	}
-	return xray.RunXrayFromJSON(string(cfgData))
 }
 
 func stopXrayInternal() error {
@@ -712,7 +705,7 @@ func StartNodeService(name *C.char) *C.char {
 	if err != nil {
 		return C.CString("error:" + err.Error())
 	}
-	if err := startXrayInternal(data); err != nil {
+	if err := xray.RunXrayFromJSON(data); err != nil {
 		return C.CString("error:" + err.Error())
 	}
 	procMap.Store(node, true)
@@ -773,7 +766,7 @@ func StartXray(configC *C.char) *C.char {
 		return C.CString("error:already running")
 	}
 	cfgData := []byte(C.GoString(configC))
-	if err := startXrayInternal(cfgData); err != nil {
+	if err := xray.RunXrayFromJSON(cfgData); err != nil {
 		return C.CString("error:" + err.Error())
 	}
 	return C.CString("success")

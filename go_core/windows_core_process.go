@@ -427,11 +427,7 @@ func startDesktopCoreWithVerb(configJSON []byte, verb string) error {
 	coreProcessPID = pid
 	resetCoreCPUStats()
 	if err := writeCoreProcessRecord(desktopCoreProcessRecord{PID: pid, Executable: corePath}); err != nil {
-		_ = terminateCoreProcess(handle, pid)
-		_ = windows.CloseHandle(handle)
-		coreProcessHandle = 0
-		coreProcessPID = 0
-		return err
+		return errors.Join(err, stopDesktopCoreLocked())
 	}
 	// A live process may still be initializing its native network resources.
 	// Only the helper can acknowledge that RunXray completed successfully.

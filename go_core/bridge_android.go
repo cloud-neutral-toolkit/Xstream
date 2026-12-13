@@ -14,21 +14,14 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/xtls/libxray/xray"
 	"github.com/xtls/xray-core/common/platform"
+	xray "go_core/internal/embedded"
 )
 
 var androidProcMap sync.Map
 var androidInstMu sync.Mutex
 var androidTunnelSeq atomic.Int64
 var androidTunnelSession sync.Map
-
-func androidStartXrayInternal(cfgData []byte) error {
-	if xray.GetXrayState() {
-		return errors.New("already running")
-	}
-	return xray.RunXrayFromJSON(string(cfgData))
-}
 
 func androidStopXrayInternal() error {
 	if !xray.GetXrayState() {
@@ -93,7 +86,7 @@ func StartNodeService(name *C.char) *C.char {
 	if err != nil {
 		return C.CString("error:" + err.Error())
 	}
-	if err := androidStartXrayInternal(data); err != nil {
+	if err := xray.RunXrayFromJSON(data); err != nil {
 		return C.CString("error:" + err.Error())
 	}
 	androidProcMap.Store(node, true)
@@ -142,7 +135,7 @@ func StartXray(configC *C.char) *C.char {
 		return C.CString("error:already running")
 	}
 	cfgData := []byte(C.GoString(configC))
-	if err := androidStartXrayInternal(cfgData); err != nil {
+	if err := xray.RunXrayFromJSON(cfgData); err != nil {
 		return C.CString("error:" + err.Error())
 	}
 	return C.CString("success")
@@ -175,7 +168,7 @@ func StartXrayTunnel(configC *C.char) C.longlong {
 	}
 
 	cfgData := []byte(C.GoString(configC))
-	if err := androidStartXrayInternal(cfgData); err != nil {
+	if err := xray.RunXrayFromJSON(cfgData); err != nil {
 		return C.longlong(-1)
 	}
 
@@ -202,7 +195,7 @@ func StartXrayTunnelWithFd(configC *C.char, tunFd C.int32_t) C.longlong {
 	_ = os.Setenv(platform.NormalizeEnvName(platform.TunFdKey), strconv.Itoa(fd))
 
 	cfgData := []byte(C.GoString(configC))
-	if err := androidStartXrayInternal(cfgData); err != nil {
+	if err := xray.RunXrayFromJSON(cfgData); err != nil {
 		_ = os.Unsetenv(platform.TunFdKey)
 		_ = os.Unsetenv(platform.NormalizeEnvName(platform.TunFdKey))
 		return C.longlong(-1)

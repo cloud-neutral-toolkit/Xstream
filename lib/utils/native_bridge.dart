@@ -500,6 +500,10 @@ class NativeBridge {
           return '启动失败: $privilegeMessage';
         }
         await _stopOtherRunningNodes(nodeName);
+        if (!_useFfi) return '启动失败: FFI 不可用';
+        final configJson = routingConfig == null
+            ? await File(runtimeConfigPath).readAsString()
+            : jsonEncode(routingConfig);
         final helperResult = await _invokeLinuxDesktopCommand(
           'startTunnelHelper',
           payload: <String, dynamic>{'mode': 'tun'},
@@ -507,15 +511,8 @@ class NativeBridge {
         if (helperResult['ok'] != true) {
           return '启动失败: ${(helperResult['message'] as String?) ?? 'tunnel helper failed'}';
         }
-        final configJson = routingConfig == null
-            ? await File(runtimeConfigPath).readAsString()
-            : jsonEncode(routingConfig);
-        if (_useFfi) {
-          final configPtr = configJson.toNativeUtf8();
-          final resPtr = _ffi.startXray(configPtr.cast());
-          final result = resPtr.cast<Utf8>().toDartString();
-          _ffi.freeCString(resPtr);
-          malloc.free(configPtr);
+        try {
+          final result = startXray(configJson);
           if (result.toLowerCase().startsWith('success')) {
             await _notifyLinuxDesktop(
               'XConnect',
@@ -525,13 +522,12 @@ class NativeBridge {
               successMessage: 'TUN 模式启动成功 ($nodeName)',
             );
           }
-          await _invokeLinuxDesktopCommand(
-            'stopTunnelHelper',
-            payload: <String, dynamic>{'mode': 'tun'},
-          );
-          return '启动失败: $result';
+          final cleanup = await _stopLinuxTunnelHelper();
+          return cleanup == null ? '启动失败: $result' : '启动失败: $result ($cleanup)';
+        } catch (_) {
+          await _stopNodeForTunnelInternal();
+          rethrow;
         }
-        return '启动失败: FFI 不可用';
       } catch (e) {
         return '启动失败: $e';
       }
@@ -552,22 +548,28 @@ class NativeBridge {
     return _runSerializedConnectionOp(_stopNodeForTunnelInternal);
   }
 
+  static Future<String?> _stopLinuxTunnelHelper() async {
+    final helper = await _invokeLinuxDesktopCommand(
+      'stopTunnelHelper',
+      payload: <String, dynamic>{'mode': 'tun'},
+    );
+    return helper['ok'] == true
+        ? null
+        : '${helper['message'] ?? 'tunnel helper stop failed'}';
+  }
+
   static Future<String> _stopNodeForTunnelInternal() async {
     if (Platform.isWindows || Platform.isLinux) {
       try {
         if (!_useFfi) return '停止失败: FFI 不可用';
-        final result = stopXray();
-        // The Linux helper owns the system interface even if the core has
-        // already exited. Always let it perform its own cleanup.
-        if (Platform.isLinux) {
-          final helper = await _invokeLinuxDesktopCommand(
-            'stopTunnelHelper',
-            payload: <String, dynamic>{'mode': 'tun'},
-          );
-          if (helper['ok'] != true) {
-            return '停止失败: ${helper['message'] ?? 'tunnel helper stop failed'}';
-          }
+        final String result;
+        String? helperError;
+        try {
+          result = stopXray();
+        } finally {
+          if (Platform.isLinux) helperError = await _stopLinuxTunnelHelper();
         }
+        if (helperError != null) return '停止失败: $helperError';
         if (!isStopAccepted(result)) return '停止失败: $result';
         final confirmed = await _waitForPacketTunnelStopped();
         if (!confirmed) return '停止失败: tunnel_stop_unconfirmed';
@@ -2231,21 +2233,26 @@ class NativeBridge {
   }) async {
     final deadline = DateTime.now().add(timeout);
     PacketTunnelStatus lastStatus = _tunStatusFallback;
-    while (DateTime.now().isBefore(deadline)) {
-      lastStatus = await getPacketTunnelStatus();
-      if (lastStatus.status == 'connected') {
-        TrafficRouting.markActiveMode(
-            _lastCompiledTunnelMode ?? TrafficMode.smart);
-        return successMessage;
+    String? detail;
+    try {
+      while (DateTime.now().isBefore(deadline)) {
+        lastStatus = await getPacketTunnelStatus();
+        if (lastStatus.status == 'connected') {
+          TrafficRouting.markActiveMode(
+              _lastCompiledTunnelMode ?? TrafficMode.smart);
+          return successMessage;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
       }
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      detail = lastStatus.lastError?.trim();
+    } catch (error) {
+      detail = error.toString();
     }
-
-    await _stopNodeForTunnelInternal();
-    final detail = lastStatus.lastError?.trim();
-    return detail == null || detail.isEmpty
-        ? '启动失败: 隧道接口或路由未就绪'
-        : '启动失败: $detail';
+    final cleanup = await _stopNodeForTunnelInternal();
+    final reason = detail == null || detail.isEmpty ? '隧道接口或路由未就绪' : detail;
+    return cleanup == tunnelStopConfirmed
+        ? '启动失败: $reason'
+        : '启动失败: $reason ($cleanup)';
   }
 
   static bool _hasDarwinErrorCode(
@@ -2329,15 +2336,16 @@ class NativeBridge {
     }
   }
 
-  /// Stop embedded xray-core instance on iOS
   static String stopXray() {
     if (!_useFfi) {
       throw UnsupportedError('FFI not available');
     }
     final resPtr = _ffi.stopXray();
-    final result = resPtr.cast<Utf8>().toDartString();
-    _ffi.freeCString(resPtr);
-    return result;
+    try {
+      return resPtr.cast<Utf8>().toDartString();
+    } finally {
+      _ffi.freeCString(resPtr);
+    }
   }
 }
 

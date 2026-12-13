@@ -231,21 +231,18 @@ class XConnectPacketTunnelService : VpnService() {
             tunInterface = builder.establish()
             val tunFd = tunInterface?.fd ?: -1
             if (tunFd <= 0) {
-                PacketTunnelController.markFailed(this, "establish_failed")
-                stopSelf()
+                failTunnelStart("establish_failed")
                 return
             }
 
             if (!NativePacketTunnelBridge.isAvailable()) {
-                PacketTunnelController.markFailed(this, "native_bridge_unavailable")
-                stopSelf()
+                failTunnelStart("native_bridge_unavailable")
                 return
             }
 
             tunnelHandle = NativePacketTunnelBridge.startTunnel(tunnelConfig, tunFd)
             if (tunnelHandle <= 0L) {
-                PacketTunnelController.markFailed(this, "xray_start_failed")
-                stopSelf()
+                failTunnelStart("xray_start_failed")
                 return
             }
 
@@ -254,9 +251,18 @@ class XConnectPacketTunnelService : VpnService() {
             showConnectedNotification()
         } catch (t: Throwable) {
             android.util.Log.e(LOG_TAG, "packet tunnel start failed: ${t.javaClass.simpleName}")
-            PacketTunnelController.markFailed(this, "start_failed:${t.javaClass.simpleName}")
-            stopSelf()
+            failTunnelStart("start_failed:${t.javaClass.simpleName}")
         }
+    }
+
+    private fun failTunnelStart(reason: String) {
+        val cleanupFailure = stopTunnel()
+        PacketTunnelController.markFailed(
+            this,
+            if (cleanupFailure == null) reason else "$reason:$cleanupFailure"
+        )
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     private fun stopTunnel(): String? {

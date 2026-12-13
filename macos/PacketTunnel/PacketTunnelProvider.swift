@@ -17,8 +17,7 @@ let tunnelLog = OSLog(subsystem: "plus.svc.xconnect", category: "PacketTunnel")
 #endif
 
 class PacketTunnelProvider: NEPacketTunnelProvider {
-  private var activeSettings: NEPacketTunnelNetworkSettings?
-  private let monitor = NWPathMonitor(prohibitedInterfaceTypes: [NWInterface.InterfaceType.other])
+  private var monitor: NWPathMonitor?
   private let statusStore = PacketTunnelStatusStore()
   private let metricsSampler = PacketTunnelMetricsSampler()
   private let engine: SecureTunnelEngine = XrayTunnelEngine()
@@ -50,14 +49,13 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
           return
         }
 
-        self.activeSettings = settings
         self.startPathMonitor()
 
         let resolvedFd = self.resolvePacketFlowFileDescriptor()
         let resolvedTun = self.resolveDarwinTunnelHandle(preferredFd: resolvedFd)
         let fd = resolvedTun.fd
         let egressInterface =
-          self.monitor.currentPath.availableInterfaces.first(where: { !$0.name.contains("utun") })?
+          self.monitor?.currentPath.availableInterfaces.first(where: { !$0.name.contains("utun") })?
           .name ?? ""
 
         do {
@@ -106,7 +104,8 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
       reason.rawValue
     )
     metricsSampler.stop()
-    monitor.cancel()
+    monitor?.cancel()
+    monitor = nil
     engine.stop()
     statusStore.markDisconnected(reason: reason)
     completionHandler()
@@ -463,13 +462,11 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
   }
 
   private func startPathMonitor() {
-    monitor.pathUpdateHandler = { path in
-      guard path.status == .satisfied else {
-        return
-      }
-      _ = path.availableInterfaces.first(where: { !$0.name.contains("utun") })
-    }
-    monitor.start(queue: DispatchQueue.global())
+    monitor?.cancel()
+    let next = NWPathMonitor(prohibitedInterfaceTypes: [NWInterface.InterfaceType.other])
+    next.pathUpdateHandler = { _ in }
+    next.start(queue: DispatchQueue.global())
+    monitor = next
   }
 
   private func resolveDarwinTunnelHandle(
@@ -691,11 +688,17 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     completionHandler: @escaping (Error?) -> Void
   ) {
     engine.stop()
-    monitor.cancel()
-    activeSettings = nil
+    monitor?.cancel()
+    monitor = nil
     metricsSampler.stop()
     statusStore.markFailed(error.localizedDescription)
-    completionHandler(error)
+    setTunnelNetworkSettings(nil) { cleanupError in
+      if let cleanupError {
+        os_log("PacketTunnelProvider: clearing settings failed: %{public}@", log: tunnelLog,
+               type: .error, cleanupError.localizedDescription)
+      }
+      completionHandler(error)
+    }
   }
 }
 
