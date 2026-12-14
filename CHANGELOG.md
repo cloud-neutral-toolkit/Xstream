@@ -1,5 +1,7 @@
 # Unreleased
 
+- Distinguish sync outages, confirmed subscription expiry, and node connectivity failures. Offer retry, subscription management, or connection diagnostics as appropriate (1.1.5+26).
+
 - Show renewal guidance for expired subscriptions on Home and Connector, including when managed nodes disappear or a tunnel is still active.
 
 - Move Delete Account to Settings (Danger Zone) across macOS, iOS, Android, Windows, and Linux, and show explicit subscription-expired / quota-exhausted prompts on Home and Connector with platform-compliant guidance to `https://xconnect.svc.plus/panel/subscription` (1.1.5+24).
