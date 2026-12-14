@@ -46,7 +46,7 @@ class AppLocalizations {
           'The account session has expired or was revoked. Saved connection configurations are kept. Sign in again to resume sync.',
       'connectorSignInAgain': 'Sign in again',
       'connectorSyncTemporarilyUnavailable':
-          'Workspace sync is currently unavailable.',
+          'Real-time workspace sync unavailable',
       'connectorIntro':
           'Workspace sync is optional. Signing in sends your email or username and credentials to the workspace you select for authentication, node sync and quota checks. We use subscription data only to provide network acceleration and do not share it with third parties.',
       'selfHostedConnector': 'Self-Hosted Connector',
@@ -515,14 +515,19 @@ class AppLocalizations {
       'subscriptionExpired': 'Your subscription has expired. Please renew.',
       'expiredStatus': 'Subscription expired',
       'renewPlan': 'Renew subscription',
-      'renewHelp': 'Renew your plan, then sync your connections.',
+      'renewHelp':
+          'Your subscription has expired, so real-time sync is unavailable. Renew your plan, then sync your connections.',
       'renewBrowser':
           'Manage your plan at https://xconnect.svc.plus/panel/subscription in a browser, then sync your connections.',
-      'accountUnavailableTitle': 'Subscription expired or quota exhausted',
+      'syncUnavailablePlanHint':
+          'Retry sync. If your plan has expired, renew it in the subscription panel and sync again.',
+      'syncUnavailableBrowserHint':
+          'Retry sync. Check your plan at https://xconnect.svc.plus/panel/subscription and renew if needed.',
+      'accountUnavailableTitle': 'Traffic allowance unavailable',
       'accountUnavailablePanelDesc':
-          'Your workspace service is currently unavailable because your subscription has expired or your traffic allowance is exhausted. Visit the subscription panel to check or manage your plan.',
+          'Your workspace service is currently unavailable because your traffic allowance is exhausted or paused. Visit the subscription panel to check or manage your plan.',
       'accountUnavailableInfoDesc':
-          'Your workspace service is currently unavailable because your subscription has expired or your traffic allowance is exhausted. Please check or manage your workspace account in a browser at https://xconnect.svc.plus/panel/subscription.',
+          'Your workspace service is currently unavailable because your traffic allowance is exhausted or paused. Please check or manage your workspace account in a browser at https://xconnect.svc.plus/panel/subscription.',
       'accountOpenSubscriptionPanel': 'Open Subscription Panel',
       'accountDeletionBody':
           'Submitting a deletion request disables access to this account and signs you out. Your request will be pending while it is processed. Connection configurations saved on this device are kept.',
@@ -676,8 +681,7 @@ curl -I --proxy socks5h://127.0.0.1:1080 --max-time 15 https://grok.com''',
       'onboardingFirstPermissionDesc':
           'When you tap Start Connection, the system will ask to allow XConnect to add a secure tunnel configuration.',
       'onboardingOpenPermissionGuide': 'Permissions Guide',
-      'onboardingDataPlaneFailureTitle':
-          'Tunnel is up, but traffic check failed',
+      'onboardingDataPlaneFailureTitle': 'Node connectivity issue',
       'onboardingDataPlaneFailureDesc':
           'Open Connection Diagnostics to check DNS, TLS, or switch to another node.',
       'onboardingOpenDiagnostics': 'Run Diagnostics',
@@ -721,7 +725,7 @@ curl -I --proxy socks5h://127.0.0.1:1080 --max-time 15 https://grok.com''',
       'connectorAuthenticationRequired': '连接器认证失败，已保留登录和连接缓存。请重试同步。',
       'connectorSessionExpired': '账号会话已失效。已保存的连接配置会保留，请重新登录以恢复同步。',
       'connectorSignInAgain': '重新登录',
-      'connectorSyncTemporarilyUnavailable': '工作区同步暂不可用。',
+      'connectorSyncTemporarilyUnavailable': '实时同步区不可用',
       'connectorIntro':
           '工作区同步为可选功能。登录时，所选工作区会接收邮箱或用户名及登录凭据，用于身份验证、同步节点和查询配额。我们仅使用订阅数据提供网络加速服务，不向第三方提供订阅数据。',
       'selfHostedConnector': '自托管连接器',
@@ -1119,14 +1123,17 @@ curl -I --proxy socks5h://127.0.0.1:1080 --max-time 15 https://grok.com''',
       'subscriptionExpired': '订阅已到期，请续订',
       'expiredStatus': '订阅已到期',
       'renewPlan': '前往续订',
-      'renewHelp': '续订后，请在连接器中重新同步节点。',
+      'renewHelp': '订阅到期后，实时同步暂不可用。请续订后在连接器中重新同步节点。',
       'renewBrowser':
           '请在浏览器中访问 https://xconnect.svc.plus/panel/subscription 管理订阅，完成后在连接器中重新同步节点。',
-      'accountUnavailableTitle': '订阅已到期或流量额度已用尽',
+      'syncUnavailablePlanHint': '请重试同步。如订阅已到期，请前往订阅管理续订后重新同步。',
+      'syncUnavailableBrowserHint':
+          '请重试同步。可在浏览器访问 https://xconnect.svc.plus/panel/subscription 查看订阅，按需续费。',
+      'accountUnavailableTitle': '流量额度不可用',
       'accountUnavailablePanelDesc':
-          '由于当前订阅已到期或本月流量额度已用尽，工作区服务暂不可用。请前往订阅管理页面查看或处理您的订阅状态。',
+          '由于流量额度已用尽或暂停，工作区服务暂不可用。请前往订阅管理页面查看或处理您的订阅状态。',
       'accountUnavailableInfoDesc':
-          '由于当前订阅已到期或本月流量额度已用尽，工作区服务暂不可用。请使用浏览器访问 https://xconnect.svc.plus/panel/subscription 查看或管理您的工作区订阅。',
+          '由于流量额度已用尽或暂停，工作区服务暂不可用。请使用浏览器访问 https://xconnect.svc.plus/panel/subscription 查看或管理您的工作区订阅。',
       'accountOpenSubscriptionPanel': '前往订阅管理',
       'accountDeletionBody':
           '提交删除申请后，此账号将无法访问，你将退出登录。申请将在处理期间显示为待处理。本机已保存的连接配置会保留。',
@@ -1251,8 +1258,9 @@ curl -I --proxy socks5h://127.0.0.1:1080 --max-time 15 https://grok.com''',
       'onboardingFirstPermissionTitle': '首次连接需要系统 VPN 授权',
       'onboardingFirstPermissionDesc': '点击“开始连接”后，系统会弹出安全隧道权限请求，请点击允许以建立加密连接。',
       'onboardingOpenPermissionGuide': '查看授权向导',
-      'onboardingDataPlaneFailureTitle': '隧道已建立，但连通性探测异常',
-      'onboardingDataPlaneFailureDesc': '建议打开连接诊断检查 DNS / TLS 状态，或尝试切换其他节点。',
+      'onboardingDataPlaneFailureTitle': '节点连通性异常',
+      'onboardingDataPlaneFailureDesc':
+          '隧道已建立，但连通性探测失败。请打开连接诊断检查 DNS / TLS，或切换节点。',
       'onboardingOpenDiagnostics': '连接诊断',
       'onboardingHighLatencyTitle': '当前连接延迟较高',
       'onboardingHighLatencyDesc': '可尝试切换其他节点，或进入诊断排查当前链路。',

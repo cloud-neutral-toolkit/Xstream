@@ -176,8 +176,11 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildSubscriptionGuidanceBanner(BuildContext context,
-      {bool expired = false}) {
+  Widget _buildSubscriptionGuidanceBanner(
+    BuildContext context, {
+    bool expired = false,
+    bool syncUnavailable = false,
+  }) {
     final xc = context.xColors;
     final l10n = context.l10n;
     final canOpenExternal = SubscriptionGuidance.allowsExternalPanelLink;
@@ -198,12 +201,17 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  l10n.get(expired
-                      ? 'subscriptionExpired'
-                      : 'accountUnavailableTitle'),
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: xc.warningBannerText,
-                      ),
+                  l10n.get(
+                    syncUnavailable
+                        ? DesktopSyncService.syncUnavailableMessage
+                        : expired
+                            ? 'subscriptionExpired'
+                            : 'accountUnavailableTitle',
+                  ),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleSmall
+                      ?.copyWith(color: xc.warningBannerText),
                 ),
               ),
             ],
@@ -211,15 +219,20 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 4),
           Text(
             l10n.get(
-              expired
-                  ? (canOpenExternal ? 'renewHelp' : 'renewBrowser')
-                  : canOpenExternal
-                      ? 'accountUnavailablePanelDesc'
-                      : 'accountUnavailableInfoDesc',
+              syncUnavailable
+                  ? (canOpenExternal
+                      ? 'syncUnavailablePlanHint'
+                      : 'syncUnavailableBrowserHint')
+                  : expired
+                      ? (canOpenExternal ? 'renewHelp' : 'renewBrowser')
+                      : canOpenExternal
+                          ? 'accountUnavailablePanelDesc'
+                          : 'accountUnavailableInfoDesc',
             ),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: xc.warningBannerText,
-                ),
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: xc.warningBannerText),
           ),
           if (canOpenExternal) ...[
             const SizedBox(height: 8),
@@ -227,8 +240,11 @@ class _LoginScreenState extends State<LoginScreen> {
               onPressed: () =>
                   _openConnectorLink(SubscriptionGuidance.panelUri),
               icon: const Icon(Icons.open_in_new, size: 16),
-              label: Text(l10n
-                  .get(expired ? 'renewPlan' : 'accountOpenSubscriptionPanel')),
+              label: Text(
+                l10n.get(
+                  expired ? 'renewPlan' : 'accountOpenSubscriptionPanel',
+                ),
+              ),
             ),
           ],
         ],
@@ -563,7 +579,9 @@ class _LoginScreenState extends State<LoginScreen> {
               ],
               if (summary.lastError != null) ...[
                 const SizedBox(height: 8),
-                if (summary.lastError != 'subscriptionExpired')
+                if (summary.lastError != 'subscriptionExpired' &&
+                    summary.lastError !=
+                        DesktopSyncService.syncUnavailableMessage)
                   Text(
                     context.l10n.get(summary.lastError!),
                     style: Theme.of(context)
@@ -579,12 +597,17 @@ class _LoginScreenState extends State<LoginScreen> {
                   )
                 else if (const [
                   'subscriptionExpired',
+                  DesktopSyncService.syncUnavailableMessage,
                   'quotaPaused',
                   'traffic_stopped',
                 ].contains(summary.lastError)) ...[
                   const SizedBox(height: 8),
-                  _buildSubscriptionGuidanceBanner(context,
-                      expired: summary.lastError == 'subscriptionExpired'),
+                  _buildSubscriptionGuidanceBanner(
+                    context,
+                    expired: summary.lastError == 'subscriptionExpired',
+                    syncUnavailable: summary.lastError ==
+                        DesktopSyncService.syncUnavailableMessage,
+                  ),
                 ],
               ],
             ],

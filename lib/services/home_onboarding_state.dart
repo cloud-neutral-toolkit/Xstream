@@ -214,8 +214,10 @@ HomeGuidanceState resolveHomeGuidanceState({
   final showAccountUnavailableBanner = isLoggedIn &&
       isAccountUnavailable &&
       (!showEmptyOnboarding || isSubscriptionExpired);
-  final showSyncErrorBanner =
-      isLoggedIn && hasSyncError && !showEmptyOnboarding;
+  final showSyncErrorBanner = isLoggedIn &&
+      hasSyncError &&
+      (!showEmptyOnboarding ||
+          syncLastError == DesktopSyncService.syncUnavailableMessage);
   final showDataPlaneFailureBanner = hasActiveConnection && hasDataPlaneFailure;
   final showHighLatencyHint = hasActiveConnection &&
       !hasDataPlaneFailure &&

@@ -1,6 +1,6 @@
 name: xconnect
 description: A cross-platform VPN client for secure network connections and configuration management.
-version: 1.1.5+25
+version: 1.1.5+26
 
 msix_config:
   display_name: XConnect One

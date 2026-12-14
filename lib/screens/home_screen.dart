@@ -1730,11 +1730,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (guidance.showSyncErrorBanner &&
         syncError != null &&
         _dismissedSyncError != syncError) {
+      final syncUnavailable =
+          syncError == DesktopSyncService.syncUnavailableMessage;
       return HomeContextBanner(
         tone: HomeContextBannerTone.warning,
         icon: Icons.sync_problem_rounded,
-        title: l10n.get('onboardingSyncErrorTitle'),
-        description: l10n.get(syncError),
+        title: l10n.get(
+          syncUnavailable ? syncError : 'onboardingSyncErrorTitle',
+        ),
+        description: l10n.get(
+          syncUnavailable
+              ? (canOpenSubscriptionPanel
+                  ? 'syncUnavailablePlanHint'
+                  : 'syncUnavailableBrowserHint')
+              : syncError,
+        ),
+        secondaryActionLabel: syncUnavailable && canOpenSubscriptionPanel
+            ? l10n.get('accountOpenSubscriptionPanel')
+            : null,
+        onSecondaryAction: syncUnavailable && canOpenSubscriptionPanel
+            ? () => _openSubscriptionPanel(context)
+            : null,
         primaryActionLabel: guidance.isSessionExpired
             ? (widget.onOpenConnectors != null
                 ? l10n.get('connectorSignInAgain')
@@ -1817,10 +1833,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _hasActiveConnection ? _latencyByNode[_activeNode] : null,
       hasDataPlaneFailure: _dataPlaneFailureMessage != null,
     );
-    final contextBanner =
-        guidance.showEmptyOnboarding && !guidance.showAccountUnavailableBanner
-            ? null
-            : _buildContextualBanner(context, guidance);
+    final contextBanner = guidance.showEmptyOnboarding &&
+            !guidance.showAccountUnavailableBanner &&
+            !guidance.showSyncErrorBanner
+        ? null
+        : _buildContextualBanner(context, guidance);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1837,24 +1854,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     guidance.hideConnectionFab ? 32 : 120,
                   ),
                   child: guidance.showEmptyOnboarding
-                      ? Column(children: [
-                          if (contextBanner != null) ...[
-                            contextBanner,
-                            const SizedBox(height: 16)
+                      ? Column(
+                          children: [
+                            if (contextBanner != null) ...[
+                              contextBanner,
+                              const SizedBox(height: 16),
+                            ],
+                            HomeEmptyOnboardingCard(
+                              state: guidance,
+                              syncErrorMessage: contextBanner == null &&
+                                      syncSummary.lastError != null
+                                  ? context.l10n.get(syncSummary.lastError!)
+                                  : null,
+                              onOpenConnectors: widget.onOpenConnectors,
+                              onOpenImportConfig: widget.onOpenImportConfig,
+                              onSyncNow: _handleSyncNow,
+                              onOpenHelp: widget.onOpenHelp,
+                              onDismissGuide: _dismissOnboardingGuide,
+                            ),
                           ],
-                          HomeEmptyOnboardingCard(
-                            state: guidance,
-                            syncErrorMessage: contextBanner == null &&
-                                    syncSummary.lastError != null
-                                ? context.l10n.get(syncSummary.lastError!)
-                                : null,
-                            onOpenConnectors: widget.onOpenConnectors,
-                            onOpenImportConfig: widget.onOpenImportConfig,
-                            onSyncNow: _handleSyncNow,
-                            onOpenHelp: widget.onOpenHelp,
-                            onDismissGuide: _dismissOnboardingGuide,
-                          )
-                        ])
+                        )
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
