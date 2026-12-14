@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../services/account_deletion_service.dart';
 import '../services/account_usage_service.dart';
 
 import 'package:flutter/services.dart';
@@ -10,12 +9,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/session/session_manager.dart';
 import '../services/session/network_access_policy.dart';
+import '../services/notifications/quota_notifications.dart';
+import '../services/subscription_guidance.dart';
 import '../services/sync/desktop_sync_service.dart';
 import '../services/sync/sync_state.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/app_theme.dart';
 import '../utils/global_config.dart';
-import '../widgets/account_deletion_dialog.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.onGoHome});
@@ -42,7 +42,6 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _reauthenticating = false;
   bool _submitting = false;
   bool _registerMode = false;
-  bool _clearingDeletedSession = false;
   String? _submissionErrorKey;
 
   final SessionManager _sessionManager = SessionManager.instance;
@@ -89,12 +88,20 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_syncService.syncing.value) _refreshUsage();
   }
 
-  Future<(AccountUsageSummary, int)> _loadUsage() {
-    return _usageService.fetchUsageOverview(
+  Future<(AccountUsageSummary, int)> _loadUsage() async {
+    final result = await _usageService.fetchUsageOverview(
       baseUrl: _sessionManager.baseUrl.value,
       sessionToken: _sessionManager.sessionToken ?? '',
       cookie: _sessionManager.cookie,
     );
+    final quota = result.$1.includedQuotaBytes;
+    if (quota != null &&
+        quota > 0 &&
+        result.$2 >= quota &&
+        QuotaNotifications.instance.notice == null) {
+      unawaited(QuotaNotifications.instance.update('quotaEmpty'));
+    }
+    return result;
   }
 
   void _refreshUsage() {
@@ -132,6 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
         builder: (context, snapshot) {
           final usage = snapshot.data;
           final String value;
+          var quotaExhausted = false;
           if (snapshot.connectionState != ConnectionState.done) {
             value = context.l10n.get('usageLoading');
           } else if (snapshot.hasError || usage == null) {
@@ -139,6 +147,7 @@ class _LoginScreenState extends State<LoginScreen> {
           } else {
             final used = usage.$2;
             final quota = usage.$1.includedQuotaBytes;
+            quotaExhausted = quota != null && quota > 0 && used >= quota;
             value = '${_formatBytes(used)} / '
                 '${quota == null ? '—' : _formatBytes(quota)}';
           }
@@ -156,9 +165,67 @@ class _LoginScreenState extends State<LoginScreen> {
                 context.l10n.get('usageServerSource'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+              if (quotaExhausted) ...[
+                const SizedBox(height: 12),
+                _buildSubscriptionGuidanceBanner(context),
+              ],
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildSubscriptionGuidanceBanner(BuildContext context) {
+    final xc = context.xColors;
+    final l10n = context.l10n;
+    final canOpenExternal = SubscriptionGuidance.allowsExternalPanelLink;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: xc.warningBannerBackground,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: xc.warningBannerBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, size: 18, color: xc.warning),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.get('accountUnavailableTitle'),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: xc.warningBannerText,
+                      ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.get(
+              canOpenExternal
+                  ? 'accountUnavailablePanelDesc'
+                  : 'accountUnavailableInfoDesc',
+            ),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: xc.warningBannerText,
+                ),
+          ),
+          if (canOpenExternal) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () =>
+                  _openConnectorLink(SubscriptionGuidance.panelUri),
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: Text(l10n.get('accountOpenSubscriptionPanel')),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -271,34 +338,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _handleAccountDeletion() async {
-    final session = AccountDeletionSession.capture(_sessionManager);
-    if (session == null) return;
-    final pending = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AccountDeletionDialog(session: session),
-    );
-    if (pending != true) return;
-    if (mounted) {
-      setState(() => _clearingDeletedSession = true);
-      _showDeletionMessage('accountDeletionPending');
-    }
-    try {
-      await session.logoutIfCurrent();
-    } on Exception {
-      if (mounted) _showDeletionMessage('accountDeletionLogoutFailed');
-    } finally {
-      if (mounted) setState(() => _clearingDeletedSession = false);
-    }
-  }
-
-  void _showDeletionMessage(String key) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.l10n.get(key))),
-    );
-  }
-
   Future<void> _handleSyncNow() async {
     final result = await _syncService.syncNow(manual: true);
     if (!mounted ||
@@ -320,9 +359,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_clearingDeletedSession) {
-      return const Center(child: CircularProgressIndicator());
-    }
     return ValueListenableBuilder<SessionStatus>(
       valueListenable: _sessionManager.status,
       builder: (context, status, _) {
@@ -457,12 +493,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   },
                 ),
               ],
-              if (AccountDeletionSession.capture(_sessionManager) != null)
-                TextButton(
-                  onPressed: _handleAccountDeletion,
-                  style: TextButton.styleFrom(foregroundColor: xc.error),
-                  child: Text(context.l10n.get('accountDeletionTitle')),
-                ),
             ],
           ),
         ),
@@ -539,7 +569,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextButton(
                     onPressed: _reauthenticate,
                     child: Text(context.l10n.get('connectorSignInAgain')),
-                  ),
+                  )
+                else if (const [
+                  'subscriptionExpired',
+                  'quotaPaused',
+                  'traffic_stopped',
+                ].contains(summary.lastError)) ...[
+                  const SizedBox(height: 8),
+                  _buildSubscriptionGuidanceBanner(context),
+                ],
               ],
             ],
           ),

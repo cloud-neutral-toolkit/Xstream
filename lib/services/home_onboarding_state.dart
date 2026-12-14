@@ -104,9 +104,12 @@ class HomeGuidanceState {
     required this.stepConnectedDone,
     required this.isSessionExpired,
     required this.isQuotaPaused,
+    this.isSubscriptionExpired = false,
+    this.isAccountUnavailable = false,
     required this.isPermissionDenied,
     required this.showFirstPermissionTip,
     required this.showPermissionDeniedBanner,
+    this.showAccountUnavailableBanner = false,
     required this.showSyncErrorBanner,
     required this.showDataPlaneFailureBanner,
     required this.showHighLatencyHint,
@@ -122,9 +125,12 @@ class HomeGuidanceState {
   final bool stepConnectedDone;
   final bool isSessionExpired;
   final bool isQuotaPaused;
+  final bool isSubscriptionExpired;
+  final bool isAccountUnavailable;
   final bool isPermissionDenied;
   final bool showFirstPermissionTip;
   final bool showPermissionDeniedBanner;
+  final bool showAccountUnavailableBanner;
   final bool showSyncErrorBanner;
   final bool showDataPlaneFailureBanner;
   final bool showHighLatencyHint;
@@ -150,6 +156,12 @@ HomeGuidanceState resolveHomeGuidanceState({
   final isSessionExpired =
       syncLastError == DesktopSyncService.sessionExpiredMessage;
   final isQuotaPaused = quotaNotice == 'quotaPaused';
+  final isSubscriptionExpired = syncLastError == 'subscriptionExpired';
+  final isAccountUnavailable = isSubscriptionExpired ||
+      isQuotaPaused ||
+      quotaNotice == 'quotaEmpty' ||
+      syncLastError == 'quotaPaused' ||
+      syncLastError == 'traffic_stopped';
   final isPermissionDenied =
       PermissionGuideService.looksLikePacketTunnelPermissionDenied(
     packetTunnelLastError,
@@ -199,6 +211,8 @@ HomeGuidanceState resolveHomeGuidanceState({
           onboardingActive;
   final showPermissionDeniedBanner =
       !hasActiveConnection && hasNodes && isPermissionDenied;
+  final showAccountUnavailableBanner =
+      isLoggedIn && isAccountUnavailable && !showEmptyOnboarding;
   final showSyncErrorBanner =
       isLoggedIn && hasSyncError && !showEmptyOnboarding;
   final showDataPlaneFailureBanner = hasActiveConnection && hasDataPlaneFailure;
@@ -216,9 +230,12 @@ HomeGuidanceState resolveHomeGuidanceState({
     stepConnectedDone: stepConnectedDone,
     isSessionExpired: isSessionExpired,
     isQuotaPaused: isQuotaPaused,
+    isSubscriptionExpired: isSubscriptionExpired,
+    isAccountUnavailable: isAccountUnavailable,
     isPermissionDenied: isPermissionDenied,
     showFirstPermissionTip: showFirstPermissionTip,
     showPermissionDeniedBanner: showPermissionDeniedBanner,
+    showAccountUnavailableBanner: showAccountUnavailableBanner,
     showSyncErrorBanner: showSyncErrorBanner,
     showDataPlaneFailureBanner: showDataPlaneFailureBanner,
     showHighLatencyHint: showHighLatencyHint,

@@ -1,5 +1,7 @@
 # Unreleased
 
+- Move Delete Account to Settings (Danger Zone) across macOS, iOS, Android, Windows, and Linux, and show explicit subscription-expired / quota-exhausted prompts on Home and Connector with platform-compliant guidance to `https://xconnect.svc.plus/panel/subscription` (1.1.5+24).
+
 - Release partially started tunnel resources on Android, iOS, macOS, Linux and Windows so failed connections can be retried.
 
 - Fix macOS and iOS System VPN startup failures (`NEVPNConnectionErrorDomain` code 12/13/14/16 and `NEVPNErrorDomain` code 1/4/6) after reinstall or signing-channel upgrades by automatically recreating stale Packet Tunnel profiles across standard and Smart/Global routing paths (1.1.5+23).
