@@ -11,6 +11,8 @@ import 'package:xconnect/services/notifications/quota_notifications.dart';
 import 'package:xconnect/services/session/session_manager.dart';
 import 'package:xconnect/services/sync/desktop_sync_service.dart';
 import 'package:xconnect/services/vpn_config_service.dart';
+import 'package:xconnect/services/sqlite_node_store.dart';
+import 'package:xconnect/utils/app_log_file.dart';
 import 'package:xconnect/utils/global_config.dart';
 
 void main() {
@@ -46,6 +48,8 @@ void main() {
 
   tearDownAll(() async {
     sync.dispose();
+    await AppLogFile.flush();
+    SqliteNodeStore.resetForTesting();
     await support.delete(recursive: true);
   });
 
