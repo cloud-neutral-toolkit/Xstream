@@ -510,6 +510,16 @@ class AppLocalizations {
       'verifyMfa': 'Verify MFA',
       'logout': 'Logout',
       'accountDeletionTitle': 'Delete account',
+      'accountDeletionSubtitle':
+          'Submit a deletion request for the signed-in workspace account',
+      'subscriptionExpired':
+          'Your workspace subscription has expired or is inactive. Managed connection service is unavailable.',
+      'accountUnavailableTitle': 'Subscription expired or quota exhausted',
+      'accountUnavailablePanelDesc':
+          'Your workspace service is currently unavailable because your subscription has expired or your traffic allowance is exhausted. Visit the subscription panel to check or manage your plan.',
+      'accountUnavailableInfoDesc':
+          'Your workspace service is currently unavailable because your subscription has expired or your traffic allowance is exhausted. Please check or manage your workspace account in a browser at https://xconnect.svc.plus/panel/subscription.',
+      'accountOpenSubscriptionPanel': 'Open Subscription Panel',
       'accountDeletionBody':
           'Submitting a deletion request disables access to this account and signs you out. Your request will be pending while it is processed. Connection configurations saved on this device are kept.',
       'accountDeletionUseEmail': 'Use email code for a passwordless account',
@@ -708,7 +718,8 @@ curl -I --proxy socks5h://127.0.0.1:1080 --max-time 15 https://grok.com''',
       'connectorSessionExpired': '账号会话已失效。已保存的连接配置会保留，请重新登录以恢复同步。',
       'connectorSignInAgain': '重新登录',
       'connectorSyncTemporarilyUnavailable': '工作区同步暂不可用。',
-      'connectorIntro': '工作区同步为可选功能。登录时，所选工作区会接收邮箱或用户名及登录凭据，用于身份验证、同步节点和查询配额。我们仅使用订阅数据提供网络加速服务，不向第三方提供订阅数据。',
+      'connectorIntro':
+          '工作区同步为可选功能。登录时，所选工作区会接收邮箱或用户名及登录凭据，用于身份验证、同步节点和查询配额。我们仅使用订阅数据提供网络加速服务，不向第三方提供订阅数据。',
       'selfHostedConnector': '自托管连接器',
       'connectorSelfHostAction': '查看自建部署指南',
       'connectorSelfHostHelp': '自建服务端后，点右上角「+」导入 VLESS 链接，无需账号。',
@@ -1100,6 +1111,14 @@ curl -I --proxy socks5h://127.0.0.1:1080 --max-time 15 https://grok.com''',
       'verifyMfa': '验证 MFA',
       'logout': '退出登录',
       'accountDeletionTitle': '删除账号',
+      'accountDeletionSubtitle': '申请永久删除当前登录的工作区账号',
+      'subscriptionExpired': '当前工作区订阅已到期或未激活，托管连接服务暂不可用。',
+      'accountUnavailableTitle': '订阅已到期或流量额度已用尽',
+      'accountUnavailablePanelDesc':
+          '由于当前订阅已到期或本月流量额度已用尽，工作区服务暂不可用。请前往订阅管理页面查看或处理您的订阅状态。',
+      'accountUnavailableInfoDesc':
+          '由于当前订阅已到期或本月流量额度已用尽，工作区服务暂不可用。请使用浏览器访问 https://xconnect.svc.plus/panel/subscription 查看或管理您的工作区订阅。',
+      'accountOpenSubscriptionPanel': '前往订阅管理',
       'accountDeletionBody':
           '提交删除申请后，此账号将无法访问，你将退出登录。申请将在处理期间显示为待处理。本机已保存的连接配置会保留。',
       'accountDeletionUseEmail': '无密码账号使用邮箱验证码',

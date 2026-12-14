@@ -207,6 +207,35 @@ void main() {
       expect(runtimeErrors.showSyncErrorBanner, isTrue);
       expect(runtimeErrors.showPermissionDeniedBanner, isTrue);
     });
+
+    test('detects subscription expiry and quota exhaustion unavailability', () {
+      final expired = resolve(
+        hasNodes: true,
+        isLoggedIn: true,
+        syncLastError: 'subscriptionExpired',
+      );
+      expect(expired.isSubscriptionExpired, isTrue);
+      expect(expired.isAccountUnavailable, isTrue);
+      expect(expired.showAccountUnavailableBanner, isTrue);
+
+      final quotaEmpty = resolve(
+        hasNodes: true,
+        isLoggedIn: true,
+        quotaNotice: 'quotaEmpty',
+      );
+      expect(quotaEmpty.isSubscriptionExpired, isFalse);
+      expect(quotaEmpty.isAccountUnavailable, isTrue);
+      expect(quotaEmpty.showAccountUnavailableBanner, isTrue);
+
+      final quotaPaused = resolve(
+        hasNodes: true,
+        isLoggedIn: true,
+        quotaNotice: 'quotaPaused',
+      );
+      expect(quotaPaused.isQuotaPaused, isTrue);
+      expect(quotaPaused.isAccountUnavailable, isTrue);
+      expect(quotaPaused.showAccountUnavailableBanner, isTrue);
+    });
   });
 
   group('HomeOnboardingPreferences', () {

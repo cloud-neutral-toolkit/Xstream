@@ -518,6 +518,16 @@ class DesktopSyncService {
         return 'quotaPaused';
       }
       final code = body['code'] ?? body['error'] ?? body['reason'];
+      if (const [
+        'subscription_expired',
+        'plan_expired',
+        'account_expired',
+        'expired',
+        'no_active_subscription',
+        'subscription_inactive',
+      ].contains(code)) {
+        return 'subscriptionExpired';
+      }
       if (const ['traffic_stopped', 'email_blacklisted'].contains(code)) {
         return code as String;
       }

@@ -18,12 +18,14 @@ import '../../services/telemetry/telemetry_service.dart';
 import '../../services/session/session_manager.dart';
 import '../../services/sync/desktop_sync_service.dart';
 import '../../services/home_onboarding_state.dart';
+import '../../services/account_deletion_service.dart';
 import '../../services/mcp/runtime_mcp_service.dart';
 import '../../utils/app_logger.dart';
 import '../utils/app_theme.dart';
 import '../screens/about_screen.dart';
 import '../screens/help_screen.dart';
 import '../screens/logs_screen.dart';
+import '../widgets/account_deletion_dialog.dart';
 import '../widgets/permission_guide_dialog.dart';
 import '../widgets/diagnostics/live_metrics_panel.dart';
 import '../widgets/diagnostics/browser_privacy_section.dart';
@@ -70,6 +72,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _loadedXhttpXmuxMaxConcurrency =
       XhttpAdvancedConfig.xmuxMaxConcurrency.value;
   bool _xhttpAdvancedDirty = false;
+  bool _clearingDeletedSession = false;
 
   DesktopPlatformCapabilities get _desktopCapabilities =>
       DesktopPlatformCapabilities.current;
@@ -82,6 +85,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _usernameController.text = _sessionManager.currentUser.value ?? '';
     _sessionManager.baseUrl.addListener(_syncBaseUrlFromSession);
     _sessionManager.currentUser.addListener(_syncUsernameFromSession);
+    _sessionManager.status.addListener(_onSessionStatusChanged);
     _socksPortController.text = GlobalState.socksPort.value;
     _httpPortController.text = GlobalState.httpPort.value;
     _refreshTunStatus();
@@ -93,6 +97,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _onOptionalToolsChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  void _onSessionStatusChanged() {
     if (!mounted) return;
     setState(() {});
   }
@@ -862,11 +871,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         blocks: [
           _configGroup(context, isMobile: isMobile),
-          _dangerZoneGroup(context),
           _systemGroup(context),
           _developerGroup(context, isMobile: isMobile),
           _navigationGroup(context, isMobile: isMobile),
           _optionalToolsGroup(context),
+          _dangerZoneGroup(context),
           if (GlobalState.networkDiagnosisEnabled.value)
             LiveDiagnosisSection(
               onHowToFix: () {
@@ -1167,7 +1176,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
           destructive: true,
           onTap: _onResetAll,
         ),
+        if (AccountDeletionSession.capture(_sessionManager) != null)
+          SettingsRow(
+            icon: Icons.person_remove_outlined,
+            title: context.l10n.get('accountDeletionTitle'),
+            description: context.l10n.get('accountDeletionSubtitle'),
+            destructive: true,
+            busy: _clearingDeletedSession,
+            onTap: _clearingDeletedSession ? null : _handleAccountDeletion,
+          ),
       ],
+    );
+  }
+
+  Future<void> _handleAccountDeletion() async {
+    final session = AccountDeletionSession.capture(_sessionManager);
+    if (session == null) return;
+    final pending = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AccountDeletionDialog(session: session),
+    );
+    if (pending != true) return;
+    if (mounted) {
+      setState(() => _clearingDeletedSession = true);
+      _showDeletionMessage('accountDeletionPending');
+    }
+    try {
+      await session.logoutIfCurrent();
+    } on Exception {
+      if (mounted) _showDeletionMessage('accountDeletionLogoutFailed');
+    } finally {
+      if (mounted) setState(() => _clearingDeletedSession = false);
+    }
+  }
+
+  void _showDeletionMessage(String key) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.get(key))),
     );
   }
 
@@ -1488,6 +1534,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _sessionManager.baseUrl.removeListener(_syncBaseUrlFromSession);
     _sessionManager.currentUser.removeListener(_syncUsernameFromSession);
+    _sessionManager.status.removeListener(_onSessionStatusChanged);
     GlobalState.settingsTabRequest.removeListener(_onSettingsTabRequested);
     GlobalState.networkDiagnosisEnabled.removeListener(_onOptionalToolsChanged);
     GlobalState.privacyCheckEnabled.removeListener(_onOptionalToolsChanged);

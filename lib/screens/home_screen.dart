@@ -11,6 +11,7 @@ import '../../services/desktop/desktop_platform_capabilities.dart';
 import '../../services/home_onboarding_state.dart';
 import '../../services/notifications/quota_notifications.dart';
 import '../../services/session/session_manager.dart';
+import '../../services/subscription_guidance.dart';
 import '../../services/sync/desktop_sync_service.dart';
 import '../../services/sync/sync_state.dart';
 import '../../services/vpn_config_service.dart';
@@ -119,6 +120,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   AppLifecycleState _appLifecycleState = AppLifecycleState.resumed;
   String? _dataPlaneFailureMessage;
   bool _dismissedDataPlaneFailure = false;
+  bool _dismissedAccountUnavailable = false;
   bool _dismissedFirstPermissionTip = false;
   String? _dismissedSyncError;
   String? _dismissedHighLatencyNode;
@@ -1603,14 +1605,47 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await HomeOnboardingPreferences.instance.dismissGuide();
   }
 
+  Future<void> _openSubscriptionPanel(BuildContext context) async {
+    final opened = await SubscriptionGuidance.openPanel();
+    if (!opened && context.mounted) {
+      _showMessage(context.l10n.get('connectorLinkUnavailable'));
+    }
+  }
+
   Widget? _buildContextualBanner(
     BuildContext context,
     HomeGuidanceState guidance,
   ) {
     final l10n = context.l10n;
     final syncError = SyncStateStore.instance.summary.value.lastError;
+    final canOpenSubscriptionPanel =
+        SubscriptionGuidance.allowsExternalPanelLink;
+    final accountUnavailableDesc = l10n.get(
+      canOpenSubscriptionPanel
+          ? 'accountUnavailablePanelDesc'
+          : 'accountUnavailableInfoDesc',
+    );
 
     if (guidance.showDataPlaneFailureBanner && !_dismissedDataPlaneFailure) {
+      if (guidance.isAccountUnavailable) {
+        return HomeContextBanner(
+          tone: HomeContextBannerTone.warning,
+          icon: Icons.warning_amber_rounded,
+          title: l10n.get('accountUnavailableTitle'),
+          description: accountUnavailableDesc,
+          primaryActionLabel: canOpenSubscriptionPanel
+              ? l10n.get('accountOpenSubscriptionPanel')
+              : null,
+          onPrimaryAction: canOpenSubscriptionPanel
+              ? () => _openSubscriptionPanel(context)
+              : null,
+          secondaryActionLabel: widget.onOpenDiagnostics != null
+              ? l10n.get('onboardingOpenDiagnostics')
+              : null,
+          onSecondaryAction: widget.onOpenDiagnostics,
+          onDismiss: () => setState(() => _dismissedDataPlaneFailure = true),
+        );
+      }
       return HomeContextBanner(
         tone: HomeContextBannerTone.warning,
         icon: Icons.warning_amber_rounded,
@@ -1635,6 +1670,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           context,
           failureMessage: _packetTunnelStatus.lastError,
         ),
+      );
+    }
+
+    if (guidance.showAccountUnavailableBanner &&
+        !_dismissedAccountUnavailable) {
+      return HomeContextBanner(
+        tone: HomeContextBannerTone.warning,
+        icon: Icons.warning_amber_rounded,
+        title: l10n.get('accountUnavailableTitle'),
+        description: accountUnavailableDesc,
+        primaryActionLabel: canOpenSubscriptionPanel
+            ? l10n.get('accountOpenSubscriptionPanel')
+            : null,
+        onPrimaryAction: canOpenSubscriptionPanel
+            ? () => _openSubscriptionPanel(context)
+            : null,
+        secondaryActionLabel:
+            widget.onOpenConnectors != null ? l10n.get('openConnectors') : null,
+        onSecondaryAction: widget.onOpenConnectors,
+        onDismiss: () => setState(() => _dismissedAccountUnavailable = true),
       );
     }
 
