@@ -701,6 +701,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         tunnelPending: _tunnelPending,
       );
       if (!stopOnly) {
+        if (node.isManaged && _subscriptionExpired) {
+          _showMessage(context.l10n.get('subscriptionExpired'));
+          return;
+        }
         final accepted = await confirmVpnPrivacyDisclosure(context);
         if (!mounted || !accepted) return;
       }
@@ -1034,7 +1038,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       !_hasActiveConnection &&
       !_packetTunnelExplicitlyUnavailable;
 
+  bool get _subscriptionExpired =>
+      SessionManager.instance.isLoggedIn &&
+      SyncStateStore.instance.summary.value.lastError == 'subscriptionExpired';
+
+  bool get _expiredTunnel =>
+      _subscriptionExpired &&
+      _hasActiveConnection &&
+      !VpnConfig.allNodes
+          .any((node) => node.name == _activeNode && !node.isManaged);
+
   String _connectionStateLabel(BuildContext context) {
+    if (_expiredTunnel && !_systemDisconnecting) {
+      return context.l10n.get('expiredStatus');
+    }
     if (_systemDisconnecting) return context.l10n.get('tunStatusDisconnecting');
     if (_requiresPacketTunnelStatus) {
       if (_isSwitchingNode && !_hasActiveConnection) {
@@ -1067,7 +1084,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Color _connectionStateColor() {
     final xc = context.xColors;
-    if (_systemDisconnecting) return xc.warning;
+    if (_systemDisconnecting || _expiredTunnel) return xc.warning;
     if (_isSwitchingNode) {
       return xc.warning;
     }
@@ -1237,7 +1254,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     final color = _connectionStateColor();
-    final isConnected = _hasActiveConnection;
+    final isConnected = _hasActiveConnection && !_expiredTunnel;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -1620,6 +1637,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final syncError = SyncStateStore.instance.summary.value.lastError;
     final canOpenSubscriptionPanel =
         SubscriptionGuidance.allowsExternalPanelLink;
+    if (guidance.showAccountUnavailableBanner &&
+        guidance.isSubscriptionExpired) {
+      return HomeContextBanner(
+        tone: HomeContextBannerTone.warning,
+        icon: Icons.warning_amber_rounded,
+        title: l10n.get('subscriptionExpired'),
+        description:
+            l10n.get(canOpenSubscriptionPanel ? 'renewHelp' : 'renewBrowser'),
+        primaryActionLabel:
+            canOpenSubscriptionPanel ? l10n.get('renewPlan') : null,
+        onPrimaryAction: canOpenSubscriptionPanel
+            ? () => _openSubscriptionPanel(context)
+            : null,
+        secondaryActionLabel: l10n.get('openConnectors'),
+        onSecondaryAction: widget.onOpenConnectors,
+      );
+    }
     final accountUnavailableDesc = l10n.get(
       canOpenSubscriptionPanel
           ? 'accountUnavailablePanelDesc'
@@ -1783,9 +1817,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _hasActiveConnection ? _latencyByNode[_activeNode] : null,
       hasDataPlaneFailure: _dataPlaneFailureMessage != null,
     );
-    final contextBanner = guidance.showEmptyOnboarding
-        ? null
-        : _buildContextualBanner(context, guidance);
+    final contextBanner =
+        guidance.showEmptyOnboarding && !guidance.showAccountUnavailableBanner
+            ? null
+            : _buildContextualBanner(context, guidance);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1802,17 +1837,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     guidance.hideConnectionFab ? 32 : 120,
                   ),
                   child: guidance.showEmptyOnboarding
-                      ? HomeEmptyOnboardingCard(
-                          state: guidance,
-                          syncErrorMessage: syncSummary.lastError != null
-                              ? context.l10n.get(syncSummary.lastError!)
-                              : null,
-                          onOpenConnectors: widget.onOpenConnectors,
-                          onOpenImportConfig: widget.onOpenImportConfig,
-                          onSyncNow: _handleSyncNow,
-                          onOpenHelp: widget.onOpenHelp,
-                          onDismissGuide: _dismissOnboardingGuide,
-                        )
+                      ? Column(children: [
+                          if (contextBanner != null) ...[
+                            contextBanner,
+                            const SizedBox(height: 16)
+                          ],
+                          HomeEmptyOnboardingCard(
+                            state: guidance,
+                            syncErrorMessage: contextBanner == null &&
+                                    syncSummary.lastError != null
+                                ? context.l10n.get(syncSummary.lastError!)
+                                : null,
+                            onOpenConnectors: widget.onOpenConnectors,
+                            onOpenImportConfig: widget.onOpenImportConfig,
+                            onSyncNow: _handleSyncNow,
+                            onOpenHelp: widget.onOpenHelp,
+                            onDismissGuide: _dismissOnboardingGuide,
+                          )
+                        ])
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -1840,7 +1882,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   enabled: canToggle,
                   child: FloatingActionButton.extended(
                     heroTag: 'home_connection_control',
-                    backgroundColor: _hasActiveConnection ? xc.success : xc.ink,
+                    backgroundColor: _hasActiveConnection && !_expiredTunnel
+                        ? xc.success
+                        : xc.ink,
                     foregroundColor: xc.onInk,
                     onPressed: canToggle ? _toggleFromFloatingButton : null,
                     icon: !canToggle

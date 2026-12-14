@@ -208,6 +208,21 @@ void main() {
       expect(runtimeErrors.showPermissionDeniedBanner, isTrue);
     });
 
+    test('renewal remains visible when sync withdraws the last managed node',
+        () {
+      final state =
+          resolve(isLoggedIn: true, syncLastError: 'subscriptionExpired');
+      expect(state.showEmptyOnboarding, isTrue);
+      expect(state.showAccountUnavailableBanner, isTrue);
+      expect(
+          resolve(
+                  isLoggedIn: true,
+                  syncLastError: DesktopSyncService.sessionExpiredMessage)
+              .showAccountUnavailableBanner,
+          isFalse);
+      expect(resolve(isLoggedIn: true).showAccountUnavailableBanner, isFalse);
+    });
+
     test('detects subscription expiry and quota exhaustion unavailability', () {
       final expired = resolve(
         hasNodes: true,

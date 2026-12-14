@@ -211,8 +211,9 @@ HomeGuidanceState resolveHomeGuidanceState({
           onboardingActive;
   final showPermissionDeniedBanner =
       !hasActiveConnection && hasNodes && isPermissionDenied;
-  final showAccountUnavailableBanner =
-      isLoggedIn && isAccountUnavailable && !showEmptyOnboarding;
+  final showAccountUnavailableBanner = isLoggedIn &&
+      isAccountUnavailable &&
+      (!showEmptyOnboarding || isSubscriptionExpired);
   final showSyncErrorBanner =
       isLoggedIn && hasSyncError && !showEmptyOnboarding;
   final showDataPlaneFailureBanner = hasActiveConnection && hasDataPlaneFailure;

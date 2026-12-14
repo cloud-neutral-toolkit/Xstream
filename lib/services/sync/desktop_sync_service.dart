@@ -137,6 +137,9 @@ class DesktopSyncService {
         );
       }
       if (accessResponse.statusCode == 401) {
+        if (_explicitStopReason(accessResponse) == 'subscriptionExpired') {
+          return await _stopManagedAccess('subscriptionExpired', generation);
+        }
         return await _handleUnauthorized(session, generation, headers,
             '/api/auth/network-access', purgeOwner);
       }
@@ -207,6 +210,9 @@ class DesktopSyncService {
         );
       }
       if (response.statusCode == 401) {
+        if (_explicitStopReason(response) == 'subscriptionExpired') {
+          return await _stopManagedAccess('subscriptionExpired', generation);
+        }
         return await _handleUnauthorized(
             session, generation, headers, _nodesPath, purgeOwner);
       }
@@ -505,7 +511,8 @@ class DesktopSyncService {
   /// Suspension is the default. Only authoritative service codes can suspend
   /// managed access; local configuration files are never deleted by sync.
   static String? _explicitStopReason(http.Response response) {
-    if (response.statusCode != 403 &&
+    if (response.statusCode != 401 &&
+        response.statusCode != 403 &&
         response.statusCode != 429 &&
         response.statusCode != 200) {
       return null;
@@ -514,6 +521,13 @@ class DesktopSyncService {
       final body = jsonDecode(response.body);
       if (body is! Map) return null;
       if (response.statusCode == 200 && body['allowed'] != false) return null;
+      // A generic 401 or expired login must still follow session recovery.
+      if (response.statusCode == 401) {
+        final reason = body['code'] ?? body['error'] ?? body['reason'];
+        return const ['subscription_expired', 'plan_expired'].contains(reason)
+            ? 'subscriptionExpired'
+            : null;
+      }
       if (QuotaNotifications.isQuotaRejection(response.body)) {
         return 'quotaPaused';
       }

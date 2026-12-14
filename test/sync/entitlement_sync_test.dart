@@ -49,6 +49,14 @@ void main() {
     await support.delete(recursive: true);
   });
 
+  test('an explicit expired plan on access denial prompts renewal', () async {
+    sync.client = MockClient((request) async =>
+        http.Response('{"code":"subscription_expired"}', 401));
+    final result = await sync.syncNow();
+    expect(result.success, isFalse);
+    expect(result.message, 'subscriptionExpired');
+  });
+
   for (final kind in ['free', 'plus', 'team']) {
     test('$kind sync preserves and prioritizes custom imports', () async {
       final customFile = File('${support.path}/custom.json');
@@ -190,7 +198,9 @@ void main() {
     expect(store.notice, isNull);
   });
 
-  test('plus sync picks up hk-xconnect-01 alongside both jp nodes after prior jp-only sync', () async {
+  test(
+      'plus sync picks up hk-xconnect-01 alongside both jp nodes after prior jp-only sync',
+      () async {
     var includeHk = false;
     sync.client = MockClient((request) async {
       if (request.url.path.endsWith('/network-access')) {

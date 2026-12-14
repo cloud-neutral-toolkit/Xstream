@@ -176,7 +176,8 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildSubscriptionGuidanceBanner(BuildContext context) {
+  Widget _buildSubscriptionGuidanceBanner(BuildContext context,
+      {bool expired = false}) {
     final xc = context.xColors;
     final l10n = context.l10n;
     final canOpenExternal = SubscriptionGuidance.allowsExternalPanelLink;
@@ -197,7 +198,9 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  l10n.get('accountUnavailableTitle'),
+                  l10n.get(expired
+                      ? 'subscriptionExpired'
+                      : 'accountUnavailableTitle'),
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         color: xc.warningBannerText,
                       ),
@@ -208,9 +211,11 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 4),
           Text(
             l10n.get(
-              canOpenExternal
-                  ? 'accountUnavailablePanelDesc'
-                  : 'accountUnavailableInfoDesc',
+              expired
+                  ? (canOpenExternal ? 'renewHelp' : 'renewBrowser')
+                  : canOpenExternal
+                      ? 'accountUnavailablePanelDesc'
+                      : 'accountUnavailableInfoDesc',
             ),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: xc.warningBannerText,
@@ -222,7 +227,8 @@ class _LoginScreenState extends State<LoginScreen> {
               onPressed: () =>
                   _openConnectorLink(SubscriptionGuidance.panelUri),
               icon: const Icon(Icons.open_in_new, size: 16),
-              label: Text(l10n.get('accountOpenSubscriptionPanel')),
+              label: Text(l10n
+                  .get(expired ? 'renewPlan' : 'accountOpenSubscriptionPanel')),
             ),
           ],
         ],
@@ -557,13 +563,14 @@ class _LoginScreenState extends State<LoginScreen> {
               ],
               if (summary.lastError != null) ...[
                 const SizedBox(height: 8),
-                Text(
-                  context.l10n.get(summary.lastError!),
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelMedium
-                      ?.copyWith(color: cs.error),
-                ),
+                if (summary.lastError != 'subscriptionExpired')
+                  Text(
+                    context.l10n.get(summary.lastError!),
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelMedium
+                        ?.copyWith(color: cs.error),
+                  ),
                 if (summary.lastError ==
                     DesktopSyncService.sessionExpiredMessage)
                   TextButton(
@@ -576,7 +583,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   'traffic_stopped',
                 ].contains(summary.lastError)) ...[
                   const SizedBox(height: 8),
-                  _buildSubscriptionGuidanceBanner(context),
+                  _buildSubscriptionGuidanceBanner(context,
+                      expired: summary.lastError == 'subscriptionExpired'),
                 ],
               ],
             ],

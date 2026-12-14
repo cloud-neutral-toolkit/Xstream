@@ -512,8 +512,12 @@ class AppLocalizations {
       'accountDeletionTitle': 'Delete account',
       'accountDeletionSubtitle':
           'Submit a deletion request for the signed-in workspace account',
-      'subscriptionExpired':
-          'Your workspace subscription has expired or is inactive. Managed connection service is unavailable.',
+      'subscriptionExpired': 'Your subscription has expired. Please renew.',
+      'expiredStatus': 'Subscription expired',
+      'renewPlan': 'Renew subscription',
+      'renewHelp': 'Renew your plan, then sync your connections.',
+      'renewBrowser':
+          'Manage your plan at https://xconnect.svc.plus/panel/subscription in a browser, then sync your connections.',
       'accountUnavailableTitle': 'Subscription expired or quota exhausted',
       'accountUnavailablePanelDesc':
           'Your workspace service is currently unavailable because your subscription has expired or your traffic allowance is exhausted. Visit the subscription panel to check or manage your plan.',
@@ -1112,7 +1116,12 @@ curl -I --proxy socks5h://127.0.0.1:1080 --max-time 15 https://grok.com''',
       'logout': '退出登录',
       'accountDeletionTitle': '删除账号',
       'accountDeletionSubtitle': '申请永久删除当前登录的工作区账号',
-      'subscriptionExpired': '当前工作区订阅已到期或未激活，托管连接服务暂不可用。',
+      'subscriptionExpired': '订阅已到期，请续订',
+      'expiredStatus': '订阅已到期',
+      'renewPlan': '前往续订',
+      'renewHelp': '续订后，请在连接器中重新同步节点。',
+      'renewBrowser':
+          '请在浏览器中访问 https://xconnect.svc.plus/panel/subscription 管理订阅，完成后在连接器中重新同步节点。',
       'accountUnavailableTitle': '订阅已到期或流量额度已用尽',
       'accountUnavailablePanelDesc':
           '由于当前订阅已到期或本月流量额度已用尽，工作区服务暂不可用。请前往订阅管理页面查看或处理您的订阅状态。',
