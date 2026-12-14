@@ -35,8 +35,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(reauthenticate, findsNothing);
 
+    store.recordTransientError('subscriptionExpired');
+    await tester.pumpAndSettle();
+    expect(find.text('Your subscription has expired. Please renew.'),
+        findsOneWidget);
+    expect(find.text('Renew subscription'), findsOneWidget);
+    expect(reauthenticate, findsNothing);
+
     store.recordTransientError(DesktopSyncService.sessionExpiredMessage);
     await tester.pumpAndSettle();
+    expect(find.text('Renew subscription'), findsNothing);
     expect(reauthenticate, findsOneWidget);
     await tester.ensureVisible(reauthenticate);
     await tester.tap(reauthenticate);

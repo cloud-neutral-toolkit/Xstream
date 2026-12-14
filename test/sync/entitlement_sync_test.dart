@@ -11,6 +11,8 @@ import 'package:xconnect/services/notifications/quota_notifications.dart';
 import 'package:xconnect/services/session/session_manager.dart';
 import 'package:xconnect/services/sync/desktop_sync_service.dart';
 import 'package:xconnect/services/vpn_config_service.dart';
+import 'package:xconnect/services/sqlite_node_store.dart';
+import 'package:xconnect/utils/app_log_file.dart';
 import 'package:xconnect/utils/global_config.dart';
 
 void main() {
@@ -46,7 +48,17 @@ void main() {
 
   tearDownAll(() async {
     sync.dispose();
+    await AppLogFile.flush();
+    SqliteNodeStore.resetForTesting();
     await support.delete(recursive: true);
+  });
+
+  test('an explicit expired plan on access denial prompts renewal', () async {
+    sync.client = MockClient((request) async =>
+        http.Response('{"code":"subscription_expired"}', 401));
+    final result = await sync.syncNow();
+    expect(result.success, isFalse);
+    expect(result.message, 'subscriptionExpired');
   });
 
   for (final kind in ['free', 'plus', 'team']) {
@@ -190,7 +202,9 @@ void main() {
     expect(store.notice, isNull);
   });
 
-  test('plus sync picks up hk-xconnect-01 alongside both jp nodes after prior jp-only sync', () async {
+  test(
+      'plus sync picks up hk-xconnect-01 alongside both jp nodes after prior jp-only sync',
+      () async {
     var includeHk = false;
     sync.client = MockClient((request) async {
       if (request.url.path.endsWith('/network-access')) {

@@ -11,7 +11,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xconnect/l10n/app_localizations.dart';
 import 'package:xconnect/screens/home_screen.dart';
 import 'package:xconnect/services/home_onboarding_state.dart';
+import 'package:xconnect/services/session/session_manager.dart';
+import 'package:xconnect/services/sqlite_node_store.dart';
 import 'package:xconnect/services/sync/desktop_sync_service.dart';
+import 'package:xconnect/services/sync/sync_state.dart';
 import 'package:xconnect/services/vpn_config_service.dart';
 import 'package:xconnect/utils/app_theme.dart';
 import 'package:xconnect/utils/global_config.dart';
@@ -278,18 +281,21 @@ void main() {
       );
       SharedPreferences.setMockInitialValues({});
       await VpnConfig.importFromJson('[]');
+      // Model a fresh install without a legacy JSON file. Home opens it
+      // asynchronously, which can leave a pending read in a widget test.
+      await File('${support.path}/vpn_nodes.json').delete();
     });
 
-    setUp(() async {
+    setUp(() {
       SharedPreferences.setMockInitialValues({});
       GlobalState.setTunnelModeEnabled(false);
       GlobalState.activeNodeName.value = '';
       GlobalState.lastImportedNodeName.value = '';
       HomeOnboardingPreferences.instance.resetForTesting();
-      await VpnConfig.importFromJson('[]');
     });
 
     tearDownAll(() async {
+      SqliteNodeStore.resetForTesting();
       GlobalApplicationConfig.localConfigPathOverride = null;
       await support.delete(recursive: true);
     });
@@ -323,6 +329,28 @@ void main() {
         findsAtLeastNWidgets(1),
       );
 
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('shows and clears renewal guidance on an empty Chinese home',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'session.baseUrl': 'https://accounts.example',
+        'session.token': 'fixture',
+        'session.username': 'test@example.com'
+      });
+      await SessionManager.instance.init();
+      final store = SyncStateStore.instance;
+      store.recordTransientError('subscriptionExpired');
+      await tester.pumpWidget(_wrapWithApp(HomeScreen(onOpenConnectors: () {}),
+          locale: const Locale('zh')));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(find.text('订阅已到期，请续订'), findsOneWidget);
+      expect(find.text('前往续订'), findsOneWidget);
+      store.clearTransientError('subscriptionExpired');
+      await tester.pumpAndSettle();
+      expect(find.text('前往续订'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
   });
