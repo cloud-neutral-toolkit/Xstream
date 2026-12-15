@@ -5,7 +5,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$PROJECT_ROOT"
 
-VERSION="${VERSION:-$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)}"
+PUBSPEC_VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n 1 | tr -d '\r')"
+VERSION="${VERSION:-${PUBSPEC_VERSION%%+*}}"
+RELEASE="${RELEASE:-$([ "$PUBSPEC_VERSION" != "${PUBSPEC_VERSION#*+}" ] && printf '%s' "${PUBSPEC_VERSION#*+}" || printf '1')}"
 ARCH="${ARCH:-amd64}"
 DIST_DIR="$PROJECT_ROOT/dist/linux"
 PACKAGE_ROOT="$DIST_DIR/package-root"
@@ -41,9 +43,9 @@ chmod 0755 "$PACKAGE_ROOT/usr/libexec/xconnect/xconnect-net-helper"
 chmod 0755 packaging/nfpm/postinstall.sh
 printf '%s\n' '/opt/xconnect/lib' > "$PACKAGE_ROOT/etc/ld.so.conf.d/xconnect.conf"
 
-VERSION="$VERSION" "$NFPM_BIN" package \
+VERSION="$VERSION" RELEASE="$RELEASE" "$NFPM_BIN" package \
   --packager deb \
   --config packaging/nfpm/nfpm.yaml \
-  --target "$DIST_DIR/xconnect_${VERSION}_${ARCH}.deb"
+  --target "$DIST_DIR/xconnect_${VERSION}-${RELEASE}_${ARCH}.deb"
 
-echo "Built $DIST_DIR/xconnect_${VERSION}_${ARCH}.deb"
+echo "Built $DIST_DIR/xconnect_${VERSION}-${RELEASE}_${ARCH}.deb"

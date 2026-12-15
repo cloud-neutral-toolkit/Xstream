@@ -2,6 +2,7 @@ name: xconnect
 arch: amd64
 platform: linux
 version: ${VERSION}
+release: ${RELEASE}
 section: net
 priority: optional
 maintainer: XConnect Team <support@svc.plus>
