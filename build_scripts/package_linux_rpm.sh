@@ -5,7 +5,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$PROJECT_ROOT"
 
-VERSION="${VERSION:-$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)}"
+PUBSPEC_VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n 1 | tr -d '\r')"
+VERSION="${VERSION:-${PUBSPEC_VERSION%%+*}}"
+RELEASE="${RELEASE:-$([ "$PUBSPEC_VERSION" != "${PUBSPEC_VERSION#*+}" ] && printf '%s' "${PUBSPEC_VERSION#*+}" || printf '1')}"
 ARCH="${ARCH:-x86_64}"
 DIST_DIR="$PROJECT_ROOT/dist/linux"
 PACKAGE_ROOT="$DIST_DIR/package-root"
@@ -18,9 +20,9 @@ fi
 mkdir -p "$DIST_DIR"
 chmod 0755 packaging/nfpm/postinstall.sh
 
-VERSION="$VERSION" "$NFPM_BIN" package \
+VERSION="$VERSION" RELEASE="$RELEASE" "$NFPM_BIN" package \
   --packager rpm \
   --config packaging/nfpm/nfpm.yaml \
-  --target "$DIST_DIR/xconnect-${VERSION}.${ARCH}.rpm"
+  --target "$DIST_DIR/xconnect-${VERSION}-${RELEASE}.${ARCH}.rpm"
 
-echo "Built $DIST_DIR/xconnect-${VERSION}.${ARCH}.rpm"
+echo "Built $DIST_DIR/xconnect-${VERSION}-${RELEASE}.${ARCH}.rpm"

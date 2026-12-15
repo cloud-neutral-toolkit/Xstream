@@ -6,7 +6,7 @@ plugins {
 }
 
 // Resolve version from pubspec.yaml when flutter extension lacks it
-def pubspecFile = new File(rootProject.projectDir, "pubspec.yaml")
+def pubspecFile = new File(rootProject.projectDir.parentFile, "pubspec.yaml")
 def versionNameDefault = "1.0.0"
 def versionCodeDefault = 1
 if (pubspecFile.exists()) {
