@@ -77,10 +77,16 @@ class DesktopSyncService {
   Future<String> Function(String nodeName)? startNodeServiceForTesting;
   @visibleForTesting
   Future<String> Function()? refreshIosPacketTunnelProfileForTesting;
+  @visibleForTesting
+  DateTime Function() clockForTesting = DateTime.now;
   final syncing = ValueNotifier<bool>(false);
   Timer? _timer;
+  DateTime? _lastResumeSyncAt;
   bool _initialized = false;
   bool _running = false;
+
+  @visibleForTesting
+  void resetResumeSyncThrottleForTesting() => _lastResumeSyncAt = null;
 
   Future<void> init() async {
     if (_initialized) return;
@@ -97,6 +103,28 @@ class DesktopSyncService {
     SessionManager.instance.onSessionReset = null;
     SessionManager.instance.status.removeListener(_onSessionChanged);
     _initialized = false;
+  }
+
+  /// Syncs workspace entitlements when the user returns to the foreground,
+  /// using a short cooldown (5s) when sync/quota is degraded so post-payment
+  /// recovery takes effect promptly.
+  Future<bool> syncOnAppResume() async {
+    if (!SessionManager.instance.isLoggedIn || _running || syncing.value) {
+      return false;
+    }
+    final degraded = SyncStateStore.instance.summary.value.lastError != null ||
+        QuotaNotifications.instance.notice != null ||
+        !NetworkAccessPolicy.instance.allowed;
+    final cooldown =
+        degraded ? const Duration(seconds: 5) : const Duration(seconds: 60);
+    final now = clockForTesting();
+    if (_lastResumeSyncAt != null &&
+        now.difference(_lastResumeSyncAt!) < cooldown) {
+      return false;
+    }
+    _lastResumeSyncAt = now;
+    await syncNow();
+    return true;
   }
 
   Future<DesktopSyncResult> syncNow({bool manual = false}) async {
@@ -129,7 +157,10 @@ class DesktopSyncService {
         );
       }
       final accessResponse = await session.getWithSessionRecovery(
-          client, session.buildEndpoint('/api/auth/network-access'), headers);
+        client,
+        session.buildEndpoint('/api/auth/network-access'),
+        headers,
+      );
       if (generation != session.generation) {
         return const DesktopSyncResult(
           success: false,
@@ -140,8 +171,13 @@ class DesktopSyncService {
         if (_explicitStopReason(accessResponse) == 'subscriptionExpired') {
           return await _stopManagedAccess('subscriptionExpired', generation);
         }
-        return await _handleUnauthorized(session, generation, headers,
-            '/api/auth/network-access', purgeOwner);
+        return await _handleUnauthorized(
+          session,
+          generation,
+          headers,
+          '/api/auth/network-access',
+          purgeOwner,
+        );
       }
       final accessStop = _explicitStopReason(accessResponse);
       if (accessStop != null) {
@@ -179,8 +215,10 @@ class DesktopSyncService {
         // A transient service/network failure must not erase the last local
         // managed snapshot. Deletion needs an explicit enforcement code, not
         // a generic HTTP status, empty list or human-readable error message.
-        addAppLog('连接器访问策略暂不可用: HTTP ${accessResponse.statusCode}',
-            level: LogLevel.warning);
+        addAppLog(
+          '连接器访问策略暂不可用: HTTP ${accessResponse.statusCode}',
+          level: LogLevel.warning,
+        );
         return _syncUnavailable(generation);
       }
       if (accessResponse.statusCode == 200) {
@@ -202,7 +240,10 @@ class DesktopSyncService {
         );
       }
       final response = await session.getWithSessionRecovery(
-          client, session.buildEndpoint(_nodesPath), headers);
+        client,
+        session.buildEndpoint(_nodesPath),
+        headers,
+      );
       if (generation != session.generation) {
         return const DesktopSyncResult(
           success: false,
@@ -214,7 +255,12 @@ class DesktopSyncService {
           return await _stopManagedAccess('subscriptionExpired', generation);
         }
         return await _handleUnauthorized(
-            session, generation, headers, _nodesPath, purgeOwner);
+          session,
+          generation,
+          headers,
+          _nodesPath,
+          purgeOwner,
+        );
       }
       final nodeStop = _explicitStopReason(response);
       if (nodeStop != null) {
@@ -226,8 +272,10 @@ class DesktopSyncService {
       if (response.statusCode != 200) {
         // Keep the last successful managed snapshot for offline use. The
         // server can replace it on the next successful manual/automatic sync.
-        addAppLog('连接器节点同步暂不可用: HTTP ${response.statusCode}',
-            level: LogLevel.warning);
+        addAppLog(
+          '连接器节点同步暂不可用: HTTP ${response.statusCode}',
+          level: LogLevel.warning,
+        );
         return _syncUnavailable(generation);
       }
       final decoded = jsonDecode(response.body);
@@ -401,7 +449,9 @@ class DesktopSyncService {
     }
     if (generation != session.generation) {
       return const DesktopSyncResult(
-          success: false, message: 'Session changed');
+        success: false,
+        message: 'Session changed',
+      );
     }
 
     if (verification != null) {
@@ -431,7 +481,9 @@ class DesktopSyncService {
   DesktopSyncResult _syncUnavailable(int generation) {
     if (generation != SessionManager.instance.generation) {
       return const DesktopSyncResult(
-          success: false, message: 'Session changed');
+        success: false,
+        message: 'Session changed',
+      );
     }
     SyncStateStore.instance.recordTransientError(syncUnavailableMessage);
     return const DesktopSyncResult(
@@ -652,8 +704,10 @@ class DesktopSyncService {
       if (!Platform.isIOS) return;
       await NativeBridge.refreshPersistedIosPacketTunnelProfile();
     } catch (error) {
-      addAppLog('同步后刷新 iOS Packet Tunnel 配置失败: $error',
-          level: LogLevel.warning);
+      addAppLog(
+        '同步后刷新 iOS Packet Tunnel 配置失败: $error',
+        level: LogLevel.warning,
+      );
     }
   }
 
@@ -682,10 +736,7 @@ class DesktopSyncService {
       return '';
     }
 
-    String? nullableValueFrom(
-      Map<Object?, Object?> source,
-      List<String> keys,
-    ) {
+    String? nullableValueFrom(Map<Object?, Object?> source, List<String> keys) {
       final found = valueFrom(source, keys);
       return found.isEmpty ? null : found;
     }
@@ -704,28 +755,24 @@ class DesktopSyncService {
 
     final rawRouting = node['routing'];
     final routingMap = rawRouting is Map ? _normalizeJsonMap(rawRouting) : null;
-    final routingPool = nullableValueFrom(
-      node,
-      const ['routing_pool', 'routingPool', 'pool'],
-    );
-    final pricingGroup = nullableValueFrom(
-      node,
-      const ['pricing_group', 'pricingGroup'],
-    );
-    final domainStrategy = nullableValueFrom(
-          node,
-          const ['domain_strategy', 'domainStrategy'],
-        ) ??
-        (routingMap == null
-            ? null
-            : nullableValueFrom(
-                routingMap,
-                const ['domainStrategy', 'domain_strategy'],
-              ));
-    final routingRules = _extractRoutingRules(
-      node,
-      routingMap,
-    );
+    final routingPool = nullableValueFrom(node, const [
+      'routing_pool',
+      'routingPool',
+      'pool',
+    ]);
+    final pricingGroup = nullableValueFrom(node, const [
+      'pricing_group',
+      'pricingGroup',
+    ]);
+    final domainStrategy =
+        nullableValueFrom(node, const ['domain_strategy', 'domainStrategy']) ??
+            (routingMap == null
+                ? null
+                : nullableValueFrom(routingMap, const [
+                    'domainStrategy',
+                    'domain_strategy',
+                  ]));
+    final routingRules = _extractRoutingRules(node, routingMap);
 
     return SyncedNodeMetadata(
       id: id,

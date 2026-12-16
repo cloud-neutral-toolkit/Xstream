@@ -1,18 +1,24 @@
+import 'dart:async';
 import 'dart:io';
+
 import 'services/notifications/quota_notifications.dart';
 import 'widgets/quota_notification_button.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/subscription_screen.dart';
 import 'screens/help_screen.dart';
 import 'screens/about_screen.dart';
 import 'screens/login_screen.dart';
+
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
+
 import 'l10n/app_localizations.dart';
 import 'utils/app_theme.dart';
 import 'utils/native_bridge.dart';
@@ -38,10 +44,12 @@ import 'widgets/permission_guide_dialog.dart';
 import 'widgets/vpn_privacy_disclosure.dart';
 import 'widgets/log_console.dart' show LogLevel;
 import 'widgets/app_breadcrumb.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:image/image.dart' as img;
 import 'package:zxing2/qrcode.dart';
+
 import 'widgets/take_picture.dart';
 
 String getQrCodeData(img.Image image) {
@@ -170,7 +178,9 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.detached ||
+    if (state == AppLifecycleState.resumed) {
+      unawaited(DesktopSyncService.instance.syncOnAppResume());
+    } else if (state == AppLifecycleState.detached ||
         state == AppLifecycleState.inactive) {
       // ✅ 退出前自动保存配置
       VpnConfig.saveToFile();
@@ -204,10 +214,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => HelpScreen(
-          breadcrumbItems: [
-            context.l10n.get('home'),
-            context.l10n.get('help'),
-          ],
+          breadcrumbItems: [context.l10n.get('home'), context.l10n.get('help')],
         ),
       ),
     );
@@ -262,9 +269,8 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   }
 
   void _openAddConfig() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const SubscriptionScreen()));
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const SubscriptionScreen()));
   }
 
   void _openAddConfigWithUri(String uri) {
@@ -466,9 +472,8 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     if (mounted) {
       final label = tunnelEnabled ? 'TUN 模式' : '代理模式';
       final suffix = activeNode.isNotEmpty ? '，已自动重连' : '';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('已切换到$label$suffix')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('已切换到$label$suffix')));
     }
   }
 
@@ -682,15 +687,19 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                     .withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              child: Icon(icon,
-                  size: 20, color: Theme.of(context).colorScheme.primary),
+              child: Icon(
+                icon,
+                size: 20,
+                color: Theme.of(context).colorScheme.primary,
+              ),
             ),
             const SizedBox(width: 14),
             Text(
               text,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyLarge
+                  ?.copyWith(fontWeight: FontWeight.w500),
             ),
           ],
         ),
@@ -716,11 +725,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       const AboutScreen(),
     ];
 
-    final mobilePages = <Widget>[
-      homePage,
-      loginPage,
-      const SettingsScreen(),
-    ];
+    final mobilePages = <Widget>[homePage, loginPage, const SettingsScreen()];
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -804,12 +809,17 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.add_rounded,
-                            color: Theme.of(context).colorScheme.primary,
-                            size: 20),
+                        Icon(
+                          Icons.add_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 20,
+                        ),
                         const SizedBox(width: 4),
-                        Icon(Icons.dns_rounded,
-                            color: context.xColors.mutedText, size: 16),
+                        Icon(
+                          Icons.dns_rounded,
+                          color: context.xColors.mutedText,
+                          size: 16,
+                        ),
                       ],
                     ),
                   ),
@@ -837,9 +847,10 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                   }).toList(),
                 )
               : null,
-          body: Column(children: [
-            const QuotaStatusBanner(),
-            Expanded(
+          body: Column(
+            children: [
+              const QuotaStatusBanner(),
+              Expanded(
                 child: isMobile
                     ? IndexedStack(
                         index: _clampIndex(isMobile, mobilePages, desktopPages),
@@ -862,13 +873,18 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                           Expanded(
                             child: IndexedStack(
                               index: _clampIndex(
-                                  isMobile, mobilePages, desktopPages),
+                                isMobile,
+                                mobilePages,
+                                desktopPages,
+                              ),
                               children: desktopPages,
                             ),
                           ),
                         ],
-                      )),
-          ]),
+                      ),
+              ),
+            ],
+          ),
         );
       },
     );
