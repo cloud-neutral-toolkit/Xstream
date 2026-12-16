@@ -94,12 +94,25 @@ class _LoginScreenState extends State<LoginScreen> {
       sessionToken: _sessionManager.sessionToken ?? '',
       cookie: _sessionManager.cookie,
     );
-    final quota = result.$1.includedQuotaBytes;
-    if (quota != null &&
-        quota > 0 &&
-        result.$2 >= quota &&
-        QuotaNotifications.instance.notice == null) {
-      unawaited(QuotaNotifications.instance.update('quotaEmpty'));
+    final summary = result.$1;
+    final used = result.$2;
+    final quota = summary.includedQuotaBytes;
+    if (quota != null && quota > 0) {
+      if (!summary.unlimited &&
+          used >= quota &&
+          QuotaNotifications.instance.notice == null) {
+        unawaited(QuotaNotifications.instance.update('quotaEmpty'));
+      } else if ((summary.unlimited || used < quota) &&
+          summary.networkAccessState != 'paused') {
+        if (QuotaNotifications.instance.notice == 'quotaEmpty' ||
+            QuotaNotifications.instance.notice == 'quotaPaused') {
+          unawaited(QuotaNotifications.instance.update(null));
+        }
+        if (SyncStateStore.instance.summary.value.lastError != null &&
+            !_syncService.syncing.value) {
+          unawaited(_syncService.syncNow());
+        }
+      }
     }
     return result;
   }
@@ -147,7 +160,10 @@ class _LoginScreenState extends State<LoginScreen> {
           } else {
             final used = usage.$2;
             final quota = usage.$1.includedQuotaBytes;
-            quotaExhausted = quota != null && quota > 0 && used >= quota;
+            quotaExhausted = quota != null &&
+                quota > 0 &&
+                used >= quota &&
+                !usage.$1.unlimited;
             value = '${_formatBytes(used)} / '
                 '${quota == null ? '—' : _formatBytes(quota)}';
           }

@@ -33,42 +33,6 @@ void main() {
     expect(summary.currentBalance, 88.5);
     expect(summary.syncDelaySeconds, 60);
   });
-  test('month usage queries local month start and sums server buckets',
-      () async {
-    final now = DateTime(2026, 11, 3, 17);
-    final client = MockClient((request) async {
-      expect(request.url.path, '/api/account/usage/buckets');
-      expect(DateTime.parse(request.url.queryParameters['start']!),
-          DateTime(2026, 11, 1).toUtc());
-      expect(request.headers['authorization'], 'Bearer session-token');
-      return http.Response(
-          jsonEncode({
-            'buckets': [
-              {'TotalBytes': 1024},
-              {'totalBytes': 256}
-            ]
-          }),
-          200);
-    });
-    expect(
-        await AccountUsageService(httpClient: client).fetchMonthUsage(
-          baseUrl: 'https://accounts.example.com',
-          sessionToken: 'session-token',
-          now: now,
-        ),
-        1280);
-  });
-
-  test('malformed month bucket is reported as unavailable', () async {
-    final client =
-        MockClient((_) async => http.Response('{"buckets":[{}]}', 200));
-    expect(
-        AccountUsageService(httpClient: client).fetchMonthUsage(
-          baseUrl: 'https://accounts.example.com',
-          sessionToken: 'session-token',
-        ),
-        throwsFormatException);
-  });
 
   test('fetchUsageOverview prefers summary.usedBytes without querying buckets',
       () async {
@@ -99,23 +63,21 @@ void main() {
     expect(summary.includedQuotaBytes, 10240);
   });
 
-  test(
-      'fetchUsageOverview falls back to summary.totalBytes when usage buckets fail',
+  test('fetchUsageOverview falls back to totalBytes when usedBytes is omitted',
       () async {
+    final requestedPaths = <String>[];
     final client = MockClient((request) async {
-      if (request.url.path == '/api/account/usage/summary') {
-        return http.Response(
-          jsonEncode({
-            'accountUuid': 'acct-1',
-            'totalBytes': 2048,
-            'currentBalance': 0,
-            'syncDelaySeconds': 60,
-          }),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      return http.Response('gateway timeout', 504);
+      requestedPaths.add(request.url.path);
+      return http.Response(
+        jsonEncode({
+          'accountUuid': 'acct-1',
+          'totalBytes': 2048,
+          'currentBalance': 0,
+          'syncDelaySeconds': 60,
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
     });
 
     final (summary, used) =
@@ -123,7 +85,32 @@ void main() {
       baseUrl: 'https://accounts.example.com',
       sessionToken: 'session-token',
     );
+    expect(requestedPaths, ['/api/account/usage/summary']);
     expect(summary.totalBytes, 2048);
     expect(used, 2048);
+  });
+
+  test('parses unlimited and networkAccessState from usage summary', () async {
+    final client = MockClient((_) async => http.Response(
+          jsonEncode({
+            'accountUuid': 'acct-2',
+            'totalBytes': 1024,
+            'currentBalance': 0,
+            'syncDelaySeconds': 10,
+            'temporaryUnlimited': false,
+            'networkAccessState': 'active',
+            'currentPlan': {'unlimited': true},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        ));
+
+    final summary =
+        await AccountUsageService(httpClient: client).fetchUsageSummary(
+      baseUrl: 'https://accounts.example.com',
+      sessionToken: 'session-token',
+    );
+    expect(summary.unlimited, isTrue);
+    expect(summary.networkAccessState, 'active');
   });
 }

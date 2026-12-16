@@ -10,6 +10,8 @@ class AccountUsageSummary {
     required this.syncDelaySeconds,
     this.usedBytes,
     this.includedQuotaBytes,
+    this.unlimited = false,
+    this.networkAccessState,
   });
 
   final String accountUuid;
@@ -18,8 +20,11 @@ class AccountUsageSummary {
   final int syncDelaySeconds;
   final int? usedBytes;
   final int? includedQuotaBytes;
+  final bool unlimited;
+  final String? networkAccessState;
 
   factory AccountUsageSummary.fromJson(Map<String, dynamic> json) {
+    final currentPlan = json['currentPlan'];
     return AccountUsageSummary(
       accountUuid: json['accountUuid'] as String? ?? '',
       totalBytes: (json['totalBytes'] as num?)?.toInt() ?? 0,
@@ -28,10 +33,12 @@ class AccountUsageSummary {
       usedBytes: (json['usedBytes'] as num?)?.toInt(),
       includedQuotaBytes: (json['includedQuotaBytes'] as num?)?.toInt() ??
           ((json['billingProfile'] is Map
-                  ? (json['billingProfile']['includedQuotaBytes'] ??
-                      json['billingProfile']['IncludedQuotaBytes'])
+                  ? json['billingProfile']['includedQuotaBytes']
                   : null) as num?)
               ?.toInt(),
+      unlimited: json['temporaryUnlimited'] == true ||
+          (currentPlan is Map && currentPlan['unlimited'] == true),
+      networkAccessState: json['networkAccessState'] as String?,
     );
   }
 }
@@ -42,43 +49,6 @@ class AccountUsageService {
 
   final http.Client _httpClient;
 
-  Future<int> fetchMonthUsage({
-    required String baseUrl,
-    required String sessionToken,
-    String? cookie,
-    DateTime? now,
-  }) async {
-    final localNow = (now ?? DateTime.now()).toLocal();
-    final monthStart = DateTime(localNow.year, localNow.month).toUtc();
-    final uri = Uri.parse(
-      '${baseUrl.replaceAll(RegExp(r'/$'), '')}/api/account/usage/buckets',
-    ).replace(queryParameters: {'start': monthStart.toIso8601String()});
-    final response = await _httpClient.get(uri, headers: {
-      'Accept': 'application/json',
-      if (sessionToken.isNotEmpty) 'Authorization': 'Bearer $sessionToken',
-      if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
-    }).timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) {
-      throw StateError('usage buckets request failed (${response.statusCode})');
-    }
-    final payload = jsonDecode(response.body);
-    if (payload is! Map ||
-        (payload['buckets'] != null && payload['buckets'] is! List)) {
-      throw const FormatException('Invalid usage buckets');
-    }
-    final buckets = payload['buckets'] as List? ?? const [];
-    var total = 0;
-    for (final bucket in buckets) {
-      if (bucket is! Map) throw const FormatException('Invalid usage bucket');
-      final bytes = bucket['totalBytes'] ?? bucket['TotalBytes'];
-      if (bytes is! num || bytes < 0) {
-        throw const FormatException('Invalid usage bucket total');
-      }
-      total += bytes.toInt();
-    }
-    return total;
-  }
-
   Future<AccountUsageSummary> fetchUsageSummary({
     required String baseUrl,
     required String sessionToken,
@@ -86,7 +56,8 @@ class AccountUsageService {
   }) async {
     final response = await _httpClient.get(
       Uri.parse(
-          '${baseUrl.replaceAll(RegExp(r'/$'), '')}/api/account/usage/summary'),
+        '${baseUrl.replaceAll(RegExp(r'/$'), '')}/api/account/usage/summary',
+      ),
       headers: {
         'Accept': 'application/json',
         if (sessionToken.isNotEmpty) 'Authorization': 'Bearer $sessionToken',
@@ -96,40 +67,28 @@ class AccountUsageService {
 
     final payload = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw StateError(payload['message'] as String? ??
-          payload['error'] as String? ??
-          'usage summary request failed');
+      throw StateError(
+        payload['message'] as String? ??
+            payload['error'] as String? ??
+            'usage summary request failed',
+      );
     }
 
     return AccountUsageSummary.fromJson(payload);
   }
 
-  /// Loads account usage summary and resolves monthly used bytes without letting
-  /// heavy `/api/account/usage/buckets` responses fail the entire usage card.
+  /// Loads account usage summary and resolves monthly used bytes directly from
+  /// `/api/account/usage/summary`.
   Future<(AccountUsageSummary, int)> fetchUsageOverview({
     required String baseUrl,
     required String sessionToken,
     String? cookie,
-    DateTime? now,
   }) async {
     final summary = await fetchUsageSummary(
       baseUrl: baseUrl,
       sessionToken: sessionToken,
       cookie: cookie,
     );
-    if (summary.usedBytes != null) {
-      return (summary, summary.usedBytes!);
-    }
-    try {
-      final monthUsage = await fetchMonthUsage(
-        baseUrl: baseUrl,
-        sessionToken: sessionToken,
-        cookie: cookie,
-        now: now,
-      );
-      return (summary, monthUsage);
-    } catch (_) {
-      return (summary, summary.totalBytes);
-    }
+    return (summary, summary.usedBytes ?? summary.totalBytes);
   }
 }
