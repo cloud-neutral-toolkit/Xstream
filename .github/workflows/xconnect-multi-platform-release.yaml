@@ -215,10 +215,10 @@ jobs:
           jwtGithubAudience: vault
           ignoreNotFound: true
           secrets: |
-            kv/data/github-actions/xconnect-android-play-signing ANDROID_KEYSTORE_BASE64 | ANDROID_KEYSTORE_BASE64 ;
-            kv/data/github-actions/xconnect-android-play-signing ANDROID_KEYSTORE_PASSWORD | ANDROID_KEYSTORE_PASSWORD ;
-            kv/data/github-actions/xconnect-android-play-signing ANDROID_KEY_ALIAS | ANDROID_KEY_ALIAS ;
-            kv/data/github-actions/xconnect-android-play-signing ANDROID_KEY_PASSWORD | ANDROID_KEY_PASSWORD
+            kv/data/prod/services/xconnect/android/play ANDROID_KEYSTORE_BASE64 | ANDROID_KEYSTORE_BASE64 ;
+            kv/data/prod/services/xconnect/android/play ANDROID_KEYSTORE_PASSWORD | ANDROID_KEYSTORE_PASSWORD ;
+            kv/data/prod/services/xconnect/android/play ANDROID_KEY_ALIAS | ANDROID_KEY_ALIAS ;
+            kv/data/prod/services/xconnect/android/play ANDROID_KEY_PASSWORD | ANDROID_KEY_PASSWORD
 
       - name: Export Android signing secrets
         if: ${{ matrix.platform == 'android' }}
