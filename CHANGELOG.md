@@ -1,5 +1,9 @@
 # Unreleased
 
+- Refresh workspace sync automatically when returning to XConnect, clear stale quota-exhausted or paused notices after subscription recovery, and surface unlimited or active network access status from the server (1.1.5+28).
+
+- Align version and build-number propagation across macOS, iOS, Android, Windows (MSI/MSIX), and Linux (DEB/RPM) packages from `pubspec.yaml` (1.1.5+28).
+
 - Distinguish sync outages, confirmed subscription expiry, and node connectivity failures. Offer retry, subscription management, or connection diagnostics as appropriate (1.1.5+26).
 
 - Show renewal guidance for expired subscriptions on Home and Connector, including when managed nodes disappear or a tunnel is still active.
